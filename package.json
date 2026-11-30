@@ -6,6 +6,13 @@
   "license": "MIT",
   "author": "Yao Lu <mordom@foxmail.com> (https://photohelper.cn/meteormaster)",
   "homepage": "https://photohelper.cn/meteormaster",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mordom0404/meteor-report-workbench.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mordom0404/meteor-report-workbench/issues"
+  },
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

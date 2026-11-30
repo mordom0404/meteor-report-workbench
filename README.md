@@ -1,5 +1,7 @@
 # 流星上报工作台 · Meteor Report Workbench
 
+[![ci](https://github.com/mordom0404/meteor-report-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/mordom0404/meteor-report-workbench/actions/workflows/ci.yml)
+
 本地接收、检查、回放 Meteor Master AI（MMA）上报事件的测试工作台。
 用来联调 MMA「流星上报 → 自定义平台」，也可以在不启动 MMA 的情况下
 手工发事件、看预览图 / 轨迹图 / 视频、跑契约自检。
@@ -25,6 +27,11 @@
 - 默认只监听 `127.0.0.1:8787`
 
 ## 快速开始
+
+```bash
+git clone https://github.com/mordom0404/meteor-report-workbench.git
+cd meteor-report-workbench
+```
 
 ### Windows
 
