@@ -1,6 +1,12 @@
-# Meteor Master 流星观测台
+<p align="center">
+  <img src="public/brand/icon-512.png" width="112" height="112" alt="Meteor Master 流星观测台" />
+</p>
 
-[![ci](https://github.com/mordom0404/meteor-report-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/mordom0404/meteor-report-workbench)
+<h1 align="center">Meteor Master 流星观测台</h1>
+
+<p align="center">
+  <a href="https://github.com/mordom0404/meteor-report-workbench/actions/workflows/ci.yml"><img src="https://github.com/mordom0404/meteor-report-workbench/actions/workflows/ci.yml/badge.svg" alt="ci" /></a>
+</p>
 
 **Meteor Master Observatory** · 把一台服务器变成可自部署的流星观测控制台：接收
 Meteor Master AI（MMA）上报的流星事件、预览图、轨迹图与视频，可靠落库，

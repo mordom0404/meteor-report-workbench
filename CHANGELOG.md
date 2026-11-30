@@ -30,6 +30,9 @@
   no longer "Console", to avoid implying control over MMA.
 - Documented the client requirement: **Meteor Master AI 6.0+**; MMA 5.x is not
   supported by the console reporting path.
+- Project mark: the meteor artwork is now the console icon (rail and login card),
+  the favicon / apple-touch icon, and the README logo. `public/brand/social-preview.png`
+  is the 1280×640 image for the GitHub social preview.
 
 ### Compatibility
 

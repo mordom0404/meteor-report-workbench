@@ -114,6 +114,8 @@ pulses only while connected. Toasts enter 180ms. Everything respects
 ```
 public/index.html          shell, SVG icon sprite, login overlay
 public/app.js              boot, session, hash router, chrome
+public/brand/*.png         product mark (rail, README, GitHub avatar/social preview)
+public/favicon.ico         browser favicon
 public/css/base.css        tokens, reset, type, scrollbars
 public/css/layout.css      rail, topbar, app shell, responsive
 public/css/components.css  controls, panels, tables, badges, modal, toast
