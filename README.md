@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/brand/icon-512.png" width="112" height="112" alt="Meteor Master 流星观测台" />
+  <img src="public/brand/icon-512.png?v=2" width="112" height="112" alt="Meteor Master 流星观测台" />
 </p>
 
 <h1 align="center">Meteor Master 流星观测台</h1>
