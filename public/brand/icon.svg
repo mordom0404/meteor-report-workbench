@@ -1,13 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" role="img" aria-labelledby="title desc">
   <title id="title">地球地平线与射电天文台</title>
-  <desc id="desc">透明背景的矢量图标：黄橙色射电望远镜立于蓝青色地球弧形地平线上，地表有青色点线网络，望远镜位于画面中央，天空中点缀着少量星点。</desc>
+  <desc id="desc">黑色夜空背景的矢量图标：黄橙色射电望远镜立于蓝青色地球弧形地平线上，地表有青色点线网络，望远镜位于画面中央，天空中点缀着少量星点。</desc>
   <defs>
     <linearGradient id="earth-gradient" x1="660" y1="620" x2="380" y2="1050" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#08B5C1"/>
       <stop offset="0.43" stop-color="#086589"/>
       <stop offset="1" stop-color="#030A36"/>
     </linearGradient>
+    <radialGradient id="sky-gradient" cx="512" cy="790" r="830" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0A1A2C"/>
+      <stop offset="0.45" stop-color="#050B16"/>
+      <stop offset="1" stop-color="#000000"/>
+    </radialGradient>
   </defs>
+  <rect id="night-sky" width="1024" height="1024" fill="url(#sky-gradient)"/>
   <g id="sky-stars">
     <circle cx="220" cy="230" r="6" fill="#21E3EF"/>
     <circle cx="706" cy="145" r="5" fill="#FFDA00"/>

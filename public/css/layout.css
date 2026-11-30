@@ -29,7 +29,8 @@
   width: 36px;
   height: 36px;
   flex: 0 0 auto;
-  filter: drop-shadow(0 3px 9px rgba(0, 0, 0, 0.45));
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 5px 14px rgba(0, 0, 0, 0.42);
 }
 
 .brand-text {

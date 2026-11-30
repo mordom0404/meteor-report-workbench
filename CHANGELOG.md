@@ -30,11 +30,11 @@
   no longer "Console", to avoid implying control over MMA.
 - Documented the client requirement: **Meteor Master AI 6.0+**; MMA 5.x is not
   supported by the console reporting path.
-- Project mark: the observatory-on-the-earth-horizon illustration
-  (`public/brand/icon.svg`) is the console icon (rail and login card), the
-  favicon / apple-touch icon, and the README logo; the PNG renditions are
-  generated from it. `public/brand/social-preview.png` is the 1280×640 image
-  for the GitHub social preview.
+- Project mark: the observatory-on-the-earth-horizon illustration on a black
+  night-sky background (`public/brand/icon.svg`) is the console icon (rail and
+  login card), the favicon / apple-touch icon, and the README logo; the PNG
+  renditions are generated from it. `public/brand/social-preview.png` is the
+  1280×640 image for the GitHub social preview.
 
 ### Compatibility
 
