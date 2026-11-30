@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.3.0 — 2026-11-30
+
+### Media storage
+
+- Pluggable `MediaStore`: `local`, S3-compatible (`s3`), native Alibaba OSS (`oss`),
+  native Tencent COS (`cos`); provider presets for AWS S3, Cloudflare R2, Backblaze B2,
+  MinIO, DigitalOcean Spaces, Wasabi, OSS, COS and Qiniu.
+- Local-first upload: bytes land in `data/media`, `event_media` and `media_sync_queue`
+  are written in one DB transaction, then a background worker uploads to the bucket.
+- `storage.sync.mode`: `async` (default) or `sync`; `async` returns immediately after the
+  local write, `sync` waits for the bucket and returns 503 if it fails.
+- `storage.localRetentionDays`: default 7 days after a successful sync; `0` deletes the
+  local copy immediately. Unsynced/failed copies are never removed by cache cleanup.
+- `storage.delivery`: `proxy` (default, Range pass-through), `redirect`, or `auto`
+  (large videos 302 to a short-lived presigned URL). Buckets stay private.
+- Schema v2: `local_key`, `sync_state`, `sync_target`, `sync_attempts`, `sync_error`,
+  `synced_at_ms`, `local_expires_at_ms`, and `media_sync_queue`; SQLite/MySQL migrations.
+- ZIP export streams cloud objects; retention deletes cloud objects and local cache
+  separately; `doctor` reports sync state and local cache; `npm run storage:check`
+  validates put/get/Range/presign/multipart/delete.
+- System page: active bucket/profile, connection test, manual sync, local-cache setting,
+  pending/failed counts; event detail shows per-media sync badge.
+
+### Compatibility
+
+- `npm install` now installs optional AWS SDK, `ali-oss`, and `cos-nodejs-sdk-v5`;
+  local-only deployments still run without `npm install`.
+- Existing v0.2 databases migrate to schema v2 on startup.
+
 ## 0.2.0 — 2026-11-30
 
 ### Storage

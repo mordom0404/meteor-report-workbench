@@ -64,3 +64,30 @@ jobs:
           curl -sf http://127.0.0.1:8792/v1/health > /dev/null
           node scripts/conformance.js http://127.0.0.1:8792 test-token
           node scripts/smoke.js http://127.0.0.1:8792 test-token
+
+  storage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install temporary S3 mock
+        run: npm install --no-save --no-package-lock --no-audit --no-fund s3rver
+      - name: S3 compatible storage check
+        env:
+          MMA_STORAGE_TEST_ENDPOINT: http://127.0.0.1:4568
+          MMA_STORAGE_TEST_BUCKET: meteor
+          MMA_STORAGE_TEST_ACCESS_KEY_ID: S3RVER
+          MMA_STORAGE_TEST_SECRET_ACCESS_KEY: S3RVER
+          MMA_STORAGE_TEST_PREFIX: ci/
+        run: |
+          node -e "const S3rver=require('s3rver'); const s=new S3rver({address:'127.0.0.1',port:4568,silent:true,directory:'/tmp/mrw-s3'}); s.run(()=>console.log('s3rver ready'))" &
+          for i in $(seq 1 30); do
+            node -e "fetch('http://127.0.0.1:4568').then(()=>process.exit(0)).catch(()=>process.exit(1))" && break
+            sleep 1
+          done
+          node -e "const {S3Client,CreateBucketCommand}=require('@aws-sdk/client-s3'); (async()=>{const c=new S3Client({region:'us-east-1',endpoint:'http://127.0.0.1:4568',forcePathStyle:true,credentials:{accessKeyId:'S3RVER',secretAccessKey:'S3RVER'}}); await c.send(new CreateBucketCommand({Bucket:'meteor'}));})().catch(e=>{console.error(e);process.exit(1)})"
+          node scripts/storage-check.js --required

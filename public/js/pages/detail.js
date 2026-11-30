@@ -12,6 +12,14 @@ function mediaSize(meta) {
   return meta && meta.size ? fmtBytes(meta.size) : '—'
 }
 
+function mediaSyncBadge(meta) {
+  if (!meta) return ''
+  if (meta.sync_state === 'failed') return badge('同步失败', 'error', true)
+  if (meta.sync_state === 'pending') return badge('同步中', 'warn', true)
+  if (meta.storage && meta.storage !== 'local') return badge('已同步', 'real', true)
+  return badge('本地', 'muted')
+}
+
 function renderMediaStage(record, activeKind) {
   const media = record.media || {}
   const kinds = ['preview', 'track_image', 'video'].filter((kind) => media[kind])
@@ -35,6 +43,7 @@ function renderMediaStage(record, activeKind) {
         }</button>`).join('')}
       </div>
       <span class="media-meta">${esc(mediaSize(meta))} · ${esc((meta.content_type || '').replace('image/', '').replace('video/', ''))}</span>
+      <span class="media-sync">${mediaSyncBadge(meta)}</span>
     </div>`
 }
 
@@ -206,6 +215,8 @@ export async function render(root, context) {
     })
     mediaPanel.querySelector('.media-meta').textContent =
       `${mediaSize(meta)} · ${String(meta.content_type || '').replace('image/', '').replace('video/', '')}`
+    const sync = mediaPanel.querySelector('.media-sync')
+    if (sync) sync.innerHTML = mediaSyncBadge(meta)
   })
 
   root.querySelector('#btn-pin').addEventListener('click', async () => {

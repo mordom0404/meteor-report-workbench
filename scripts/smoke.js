@@ -257,6 +257,16 @@ async function main() {
     assert(overview.json.currentNight && Array.isArray(overview.json.hourly), 'overview shape wrong')
   })
 
+  await test('storage status / health work', async function () {
+    const status = await request('GET', '/api/storage')
+    assert(status.status === 200, 'storage expected 200, got ' + status.status)
+    assert(status.json.storage && status.json.storage.active, 'storage active missing')
+    assert(status.json.counts && status.json.counts.states, 'storage counts missing')
+    const health = await request('GET', '/api/storage/health')
+    assert(health.status === 200, 'storage health expected 200, got ' + health.status)
+    assert(typeof health.json.health.ok === 'boolean', 'storage health shape wrong')
+  })
+
   await test('event patch / revision / logs work', async function () {
     const patch = await request('PATCH', '/api/events/' + encodeURIComponent(EVENT_ID), {
       body: { pinned: true, note: 'smoke note' },

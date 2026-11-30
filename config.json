@@ -23,7 +23,24 @@
   },
   "storage": {
     "driver": "local",
+    "active": "local",
     "mediaDir": "./data/media",
+    "tempDir": "./data/tmp",
+    "localRetentionDays": 7,
+    "delivery": "proxy",
+    "redirectThresholdMb": 32,
+    "sync": {
+      "mode": "async",
+      "intervalSec": 5,
+      "concurrency": 2,
+      "maxAttempts": 10
+    },
+    "profiles": {
+      "local": {
+        "driver": "local",
+        "dir": "./data/media"
+      }
+    },
     "quotaGb": 500
   },
   "retention": {

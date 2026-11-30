@@ -8,6 +8,9 @@ function healthRows(system) {
   const server = system.server || {}
   const database = system.database || {}
   const media = system.media || {}
+  const storage = system.storage || {}
+  const sync = storage.sync || {}
+  const states = sync.states || {}
   const counts = system.counts || {}
   const rows = [
     ['版本', server.version || '—'],
@@ -17,6 +20,9 @@ function healthRows(system) {
     ['数据库文件', database.file || '外部数据库'],
     ['媒体目录', media.dir || '—'],
     ['媒体占用', fmtBytes(media.bytes) + ' · ' + fmtNum(media.files) + ' 个文件'],
+    ['对象存储', (storage.active || 'local') + (storage.activeDriver ? ' · ' + storage.activeDriver : '')],
+    ['本地缓存', fmtBytes((sync.localCache && sync.localCache.bytes) || 0) + ' · ' + fmtNum((sync.localCache && sync.localCache.files) || 0) + ' 个文件'],
+    ['同步状态', '已同步 ' + fmtNum(states.synced || 0) + ' · 待同步 ' + fmtNum(states.pending || 0) + ' · 失败 ' + fmtNum(states.failed || 0)],
     ['配额', media.quotaBytes ? fmtBytes(media.quotaBytes) : '未设置'],
     ['事件', fmtNum(counts.events)],
     ['Token', fmtNum(counts.tokens)],
@@ -71,6 +77,10 @@ export async function render(root, context) {
   const contract = system.contract || {}
   const retention = settings.retention || {}
   const media = system.media || {}
+  const storageInfo = settings.storage || {}
+  const storageSync = (system.storage && system.storage.sync) || {}
+  const activeProfile = (storageInfo.profiles && storageInfo.profiles[storageInfo.active]) || {}
+  const localRetentionDays = storageInfo.localRetentionDays === undefined ? 7 : storageInfo.localRetentionDays
 
   root.innerHTML = `
     <div class="page-head">
@@ -126,9 +136,33 @@ export async function render(root, context) {
               <h3>媒体配额</h3>
               <label class="field"><span>上限（GB，0 = 不限制）</span><input name="quotaGb" type="number" min="0" step="1" value="${esc(settings.storage.quotaGb)}" /></label>
             </div>
+            <div class="settings-block" style="max-width:320px">
+              <h3>本地缓存</h3>
+              <label class="field"><span>同步成功后保留天数（0 = 立即删除）</span><input name="localRetentionDays" type="number" min="0" max="3650" step="1" value="${esc(localRetentionDays)}" /></label>
+            </div>
             <p class="faint" style="font-size:10.5px">收藏的事件不会自动清理；媒体过期只删文件，事件元数据保留。</p>
             <div class="settings-actions"><button class="btn primary" type="submit">保存设置</button></div>
           </form>
+        </div>
+      </section>
+
+      <section class="panel span-2">
+        <div class="panel-head"><h2>对象存储</h2><span class="meta">${esc(storageInfo.active || 'local')} · ${esc(activeProfile.driver || 'local')}</span></div>
+        <div class="panel-body">
+          <dl class="kv" style="margin-bottom:14px">
+            <dt>Provider</dt><dd>${esc(activeProfile.provider || activeProfile.driver || 'local')}</dd>
+            <dt>Bucket</dt><dd>${esc(activeProfile.bucket || '本地磁盘')}</dd>
+            <dt>Prefix</dt><dd style="font-family:var(--mono);font-size:10.5px">${esc(activeProfile.prefix || '—')}</dd>
+            <dt>分发</dt><dd>${esc(storageInfo.delivery || 'proxy')}${storageInfo.delivery === 'auto' ? ' · ≥ ' + esc(storageInfo.redirectThresholdMb || 32) + ' MB 视频 302' : ''}</dd>
+            <dt>本地缓存</dt><dd>${esc(localRetentionDays)} 天${Number(localRetentionDays) === 0 ? '（同步成功后立即删）' : ''}</dd>
+            <dt>同步队列</dt><dd>${fmtNum((storageSync.queue && storageSync.queue.total) || 0)} 条 · 待处理 ${fmtNum((storageSync.queue && storageSync.queue.due) || 0)} 条</dd>
+          </dl>
+          ${activeProfile.driver === 'local' ? `<div class="notice">${icon('database')}<span>当前使用本地磁盘。要启用云存储，请在 <code>config.json</code> 的 <code>storage.profiles</code> 配置 S3/OSS/COS，并把 <code>storage.active</code> 指过去；密钥只写环境变量名。</span></div>` : ''}
+          <div class="maintenance-actions" style="margin-top:12px">
+            <button class="btn ghost sm" id="btn-storage-health">${icon('refresh')}测试连接</button>
+            <button class="btn ghost sm" id="btn-storage-sync">${icon('upload')}立即同步</button>
+          </div>
+          <pre class="conformance-output" id="storage-output" hidden></pre>
         </div>
       </section>
 
@@ -221,7 +255,10 @@ export async function render(root, context) {
         trashDays: Number(form.elements.trashDays.value),
         requestLogDays: Number(form.elements.requestLogDays.value),
       },
-      storage: { quotaGb: Number(form.elements.quotaGb.value) },
+      storage: {
+        quotaGb: Number(form.elements.quotaGb.value),
+        localRetentionDays: Number(form.elements.localRetentionDays.value),
+      },
     }
     try {
       await api.put('/api/settings', payload)
@@ -229,6 +266,41 @@ export async function render(root, context) {
       context.refresh()
     } catch (error) {
       toast(error.message, 'error')
+    }
+  })
+
+  root.querySelector('#btn-storage-health').addEventListener('click', async () => {
+    const output = root.querySelector('#storage-output')
+    output.hidden = false
+    output.textContent = '测试连接中…'
+    try {
+      const result = await api.get('/api/storage/health')
+      const health = result.health || {}
+      output.textContent = JSON.stringify(health, null, 2)
+      toast(health.ok ? '存储连接正常' : ('存储连接失败：' + (health.message || '未知错误')),
+        health.ok ? 'ok' : 'error')
+    } catch (error) {
+      output.textContent = error.message
+      toast(error.message, 'error')
+    }
+  })
+
+  root.querySelector('#btn-storage-sync').addEventListener('click', async () => {
+    const button = root.querySelector('#btn-storage-sync')
+    const output = root.querySelector('#storage-output')
+    button.disabled = true
+    output.hidden = false
+    output.textContent = '同步中…'
+    try {
+      const result = await api.post('/api/storage/sync', { all: true })
+      output.textContent = JSON.stringify(result.counts || result, null, 2)
+      toast('同步任务已触发', 'ok')
+      context.refresh()
+    } catch (error) {
+      output.textContent = error.message
+      toast(error.message, 'error')
+    } finally {
+      button.disabled = false
     }
   })
 
@@ -240,6 +312,7 @@ export async function render(root, context) {
         '视频：' + ((result.media.video && result.media.video.files) || 0) + ' 个文件',
         '图片：' + (((result.media.preview && result.media.preview.files) || 0) + ((result.media.track_image && result.media.track_image.files) || 0)) + ' 个文件',
         '过期事件：' + (result.events.events || 0),
+        '本地缓存：' + ((result.localCache && result.localCache.files) || 0) + ' 个文件',
       ].join(' · ')
       toast((dryRun ? '预览：' : '清理完成：') + summary, 'ok')
       if (!dryRun) context.refresh()

@@ -13,7 +13,12 @@ multi-tenant SaaS; read the boundaries below before exposing it.
 - Sessions use an HMAC-signed, HttpOnly, SameSite=Strict cookie. Set
   `MMA_COOKIE_SECURE=1` when the console is served over HTTPS (or use the
   `X-Forwarded-Proto` header from a trusted reverse proxy).
-- Media reads require the console session.
+- Media reads require the console session. If object storage is configured, buckets
+  must be private and scoped to the deployment prefix.
+- Object storage credentials live in environment variables (or an env file); never
+  commit them. Prefer a dedicated key with only PutObject/GetObject/DeleteObject on
+  the media prefix. `storage.delivery=auto` may return a 300-second presigned URL for
+  large videos.
 - There is no TLS in the app. Put it behind Caddy / Nginx with TLS for any
   non-loopback deployment.
 - There are no end-user accounts, roles, or per-user isolation. Every token

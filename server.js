@@ -34,7 +34,9 @@ const {
   verifyPassword,
   setPassword,
 } = require('./lib/auth')
-const { effectiveRetention, effectiveQuotaGb, runCleanup, scheduleCleanup, removeFiles } = require('./lib/retention')
+const { effectiveRetention, effectiveQuotaGb, runCleanup, scheduleCleanup, removeFiles, deleteMediaObjects } = require('./lib/retention')
+const { createStorage } = require('./lib/storage')
+const { createMediaSync } = require('./lib/media-sync')
 const pkg = require('./package.json')
 
 const config = loadConfig()
@@ -51,6 +53,8 @@ function log() {
 
 const db = openDatabase(config)
 const repo = createRepo(db, config)
+const storage = createStorage(config)
+let mediaSync = null
 let importResult = null
 let adminState = null
 const tokenTouch = new Map()
@@ -920,8 +924,13 @@ async function handleMediaPut(req, res, eventId, kind) {
     return
   }
 
-  const key = mediaKey(eventId, kind, contentType)
-  const finalPath = path.join(config.mediaDir, key)
+  const localKey = mediaKey(eventId, kind, contentType)
+  const activeName = storage.activeName()
+  const activeStore = storage.active()
+  const isLocalActive = activeStore.driver === 'local'
+  const newCloudKey = isLocalActive ? null : storage.keyFor(activeName, eventId, kind, contentType)
+  const localRoot = isLocalActive ? activeStore.dir : config.mediaDir
+  const finalPath = path.join(localRoot, localKey)
   const dir = path.dirname(finalPath)
   const tmpPath = finalPath + '.tmp-' + process.pid + '-' + Date.now()
   const previousMedia = await repo.events.getMedia(eventId, kind)
@@ -977,25 +986,60 @@ async function handleMediaPut(req, res, eventId, kind) {
   }
 
   fs.renameSync(tmpPath, finalPath)
-  if (previousMedia && previousMedia.file && previousMedia.file !== key) {
-    const previousPath = resolveMediaPath(config.mediaDir, previousMedia.file)
-    if (previousPath && previousPath !== finalPath) {
+  if (previousMedia) {
+    const previousLocal = resolveMediaPath(
+      previousMedia.storage === 'local' ? storage.profile('local').dir : config.mediaDir,
+      previousMedia.local_key || previousMedia.file
+    )
+    if (previousLocal && previousLocal !== finalPath) {
       try {
-        fs.rmSync(previousPath, { force: true })
+        fs.rmSync(previousLocal, { force: true })
       } catch (cleanupError) {
-        // 旧文件清理失败不影响新文件，doctor 会再找出来。
+        // 旧本地文件清理失败不影响新文件，doctor 会再找出来。
       }
     }
+    if (previousMedia.storage !== 'local' && previousMedia.file &&
+        (previousMedia.storage !== activeName || previousMedia.file !== newCloudKey)) {
+      // 旧云对象不在这里删：新对象同步成功前删掉会丢失唯一副本。
+      // 换 profile / 重传产生的孤儿对象留给未来的 storage:doctor 清理。
+      log('[storage] 保留旧云对象 ' + previousMedia.storage + ':' + previousMedia.file)
+    }
   }
+
   const meta = {
-    file: key,
-    file_key: key,
+    file: localKey,
+    file_key: localKey,
+    local_key: localKey,
     size: size,
     sha256: digest,
     content_type: contentType,
     uploaded_at: nowIso(),
+    storage: 'local',
+    sync_state: isLocalActive ? 'none' : 'pending',
+    sync_target: isLocalActive ? null : activeName,
+    local_expires_at_ms: null,
+    synced_at_ms: null,
   }
-  await repo.events.setMedia(eventId, kind, meta)
+  await repo.events.setMedia(eventId, kind, meta, {
+    sync: isLocalActive ? null : { targetProfile: activeName },
+  })
+
+  let syncResult = null
+  if (!isLocalActive && config.storage.sync.mode === 'sync') {
+    syncResult = await mediaSync.syncOne(eventId, kind)
+    if (syncResult && syncResult.skipped) {
+      const current = await repo.events.getMedia(eventId, kind)
+      if (current && current.sync_state === 'synced') syncResult = { ok: true }
+    }
+    if (!syncResult || !syncResult.ok) {
+      stats.mediaRejected++
+      sendError(res, 503, 'MEDIA_STORAGE_UNAVAILABLE',
+        '媒体已保存在本地，但同步到云存储失败，稍后会重试；' +
+        (syncResult && syncResult.error ? syncResult.error : ''))
+      return
+    }
+  }
+
   stats.mediaBytes += size
   res.note = kind + ' ' + size + 'B sha256=' + digest.slice(0, 12) + '…'
   sendJson(res, 200, {
@@ -1004,6 +1048,9 @@ async function handleMediaPut(req, res, eventId, kind) {
     size: size,
     sha256: digest,
     content_type: contentType,
+    storage: 'local',
+    target_storage: isLocalActive ? null : activeName,
+    sync_state: isLocalActive ? 'none' : (syncResult && syncResult.ok ? 'synced' : 'pending'),
   })
 }
 
@@ -1035,24 +1082,32 @@ function parseByteRange(header, size) {
 
 async function handleMediaGet(req, res, eventId, kind) {
   const meta = await repo.events.getMedia(eventId, kind)
-  const file = meta ? resolveMediaPath(config.mediaDir, meta.file) : null
-  if (!meta || !file || !fs.existsSync(file)) {
+  if (!meta) {
     stats.notFound++
     sendError(res, 404, 'MEDIA_NOT_FOUND', 'Event ' + eventId + ' 没有已上传的 ' + kind + ' 媒体')
     return
   }
-  let stat
-  try {
-    stat = fs.statSync(file)
-  } catch (error) {
-    stats.notFound++
-    sendError(res, 404, 'MEDIA_NOT_FOUND', 'Event ' + eventId + ' 的 ' + kind + ' 媒体文件不存在')
-    return
+
+  const localKey = meta.local_key || (meta.storage === 'local' ? meta.file : null)
+  const localRoot = meta.storage === 'local' ? storage.profile('local').dir : config.mediaDir
+  const localFile = localKey ? resolveMediaPath(localRoot, localKey) : null
+  const localExpired = meta.sync_state === 'synced' &&
+    meta.local_expires_at_ms !== null &&
+    meta.local_expires_at_ms <= Date.now()
+  const localUsable = localFile && fs.existsSync(localFile) && !localExpired
+
+  let size = Number(meta.size) || 0
+  if (localUsable) {
+    try {
+      size = fs.statSync(localFile).size
+    } catch (error) {
+      // fall through to cloud
+    }
   }
 
   const safeType = safeContentType(meta.content_type)
-  const extension = path.extname(meta.file || '').replace(/^\./, '') || 'bin'
-  const etag = '"' + (meta.sha256 || (stat.size + '-' + stat.mtimeMs)) + '"'
+  const extension = path.extname(meta.file || meta.local_key || '').replace(/^\./, '') || 'bin'
+  const etag = '"' + (meta.sha256 || (size + '-0')) + '"'
   const headers = Object.assign(baseHeaders(), {
     'Content-Type': safeType || 'application/octet-stream',
     'Accept-Ranges': 'bytes',
@@ -1069,31 +1124,102 @@ async function handleMediaGet(req, res, eventId, kind) {
     return
   }
 
-  const range = parseByteRange(req.headers.range, stat.size)
+  const range = parseByteRange(req.headers.range, size || 1)
   if (range === 'invalid') {
     res.writeHead(416, Object.assign(headers, {
-      'Content-Range': 'bytes */' + stat.size,
+      'Content-Range': 'bytes */' + size,
       'Content-Length': 0,
     }))
     res.end()
     return
   }
-  if (range) {
-    headers['Content-Range'] = 'bytes ' + range.start + '-' + range.end + '/' + stat.size
-    headers['Content-Length'] = range.end - range.start + 1
-    res.writeHead(206, headers)
-    fs.createReadStream(file, { start: range.start, end: range.end }).pipe(res)
+
+  function finishStream(stream, contentRange, streamSize) {
+    if (range) {
+      headers['Content-Range'] = contentRange ||
+        'bytes ' + range.start + '-' + range.end + '/' + size
+      headers['Content-Length'] = range.end - range.start + 1
+      res.writeHead(206, headers)
+    } else {
+      headers['Content-Length'] = streamSize || size
+      res.writeHead(200, headers)
+    }
+    stream.on('error', function () {
+      if (!res.destroyed) res.destroy()
+    })
+    stream.pipe(res)
+  }
+
+  if (localUsable) {
+    finishStream(fs.createReadStream(localFile, range ? { start: range.start, end: range.end } : undefined))
     return
   }
 
-  headers['Content-Length'] = stat.size
-  res.writeHead(200, headers)
-  fs.createReadStream(file).pipe(res)
+  if (meta.storage === 'local') {
+    stats.notFound++
+    sendError(res, 404, 'MEDIA_NOT_FOUND', 'Event ' + eventId + ' 的 ' + kind + ' 本地媒体文件不存在')
+    return
+  }
+
+  let store
+  try {
+    store = storage.profile(meta.storage)
+  } catch (error) {
+    sendError(res, 500, 'MEDIA_STORAGE_ERROR', '媒体存储配置不可用：' + error.message)
+    return
+  }
+
+  const autoRedirect = config.storage.delivery === 'redirect' ||
+    (config.storage.delivery === 'auto' &&
+      kind === 'video' &&
+      size >= Number(config.storage.redirectThresholdMb) * 1024 * 1024 &&
+      typeof store.presignGet === 'function')
+  if (autoRedirect && typeof store.presignGet === 'function') {
+    try {
+      const url = await store.presignGet(meta.file, config.storage.redirectTtlSec)
+      if (url) {
+        res.writeHead(302, Object.assign(baseHeaders(), {
+          'Location': url,
+          'Cache-Control': 'no-store',
+        }))
+        res.end()
+        return
+      }
+    } catch (error) {
+      log('[storage] 生成签名 URL 失败，回退 proxy：' + error.message)
+    }
+  }
+
+  try {
+    const result = await store.openRead(meta.file, range || null)
+    if (!result || !result.stream) {
+      stats.notFound++
+      sendError(res, 404, 'MEDIA_NOT_FOUND', '媒体对象不存在：' + kind)
+      return
+    }
+    finishStream(result.stream, result.contentRange, result.size)
+  } catch (error) {
+    log('[storage] 读取媒体失败：' + error.message)
+    sendError(res, 502, 'MEDIA_STORAGE_UNAVAILABLE', '读取云存储失败，请稍后重试')
+  }
 }
 
-// ---------------------------------------------------------------------------
-// /api 调试接口（状态页用）
-// ---------------------------------------------------------------------------
+async function openMediaStream(meta) {
+  const localKey = meta.local_key || (meta.storage === 'local' ? meta.file : null)
+  const localRoot = meta.storage === 'local' ? storage.profile('local').dir : config.mediaDir
+  const localFile = localKey ? resolveMediaPath(localRoot, localKey) : null
+  const localExpired = meta.sync_state === 'synced' &&
+    meta.local_expires_at_ms !== null &&
+    meta.local_expires_at_ms <= Date.now()
+  if (localFile && fs.existsSync(localFile) && !localExpired) {
+    return { stream: fs.createReadStream(localFile), size: fs.statSync(localFile).size }
+  }
+  if (meta.storage === 'local') return null
+  const store = storage.profile(meta.storage)
+  const result = await store.openRead(meta.file, null)
+  if (!result || !result.stream) return null
+  return { stream: result.stream, size: Number(result.size) || Number(meta.size) || 0 }
+}
 
 async function handleState(req, res) {
   const view = contractView()
@@ -1489,8 +1615,9 @@ async function handleEventsPurge(req, res) {
   }
   const requested = readEventIds(body)
   const ids = await repo.events.trashedIds(requested)
-  const removed = await repo.events.purgeEvents(ids)
-  const files = removeFiles(config.mediaDir, removed)
+  const mediaRows = await repo.events.mediaRowsForEvents(ids)
+  const files = await deleteMediaObjects(storage, config, mediaRows, log)
+  await repo.events.purgeEvents(ids)
   res.note = 'purged ' + ids.length
   sendJson(res, 200, { ok: true, purged: ids.length, files: files.files, bytes: files.bytes })
 }
@@ -1511,11 +1638,12 @@ async function handleLogs(req, res) {
 async function handleSettingsGet(req, res) {
   sendJson(res, 200, {
     retention: await effectiveRetention(config, repo),
-    storage: {
+    storage: Object.assign({}, storage.describe(), {
       quotaGb: await effectiveQuotaGb(config, repo),
       mediaDir: config.mediaDir,
       driver: config.storage.driver,
-    },
+      localRetentionDays: storage.localRetentionDays,
+    }),
     timezone: config.timezone,
     nightStartHour: config.nightStartHour,
     admin: {
@@ -1548,19 +1676,74 @@ async function handleSettingsPut(req, res) {
   }
   await repo.settings.setJson('retention', next)
 
+  const storageSettings = await repo.settings.getJson('storage', {}) || {}
   if (body && body.storage && body.storage.quotaGb !== undefined) {
     const quota = Number(body.storage.quotaGb)
     if (!Number.isFinite(quota) || quota < 0 || quota > 1000000) {
       sendError(res, 400, 'INVALID_SETTING', 'quotaGb 必须是 0–1000000 的数字')
       return
     }
-    await repo.settings.setJson('storage', { quotaGb: quota })
+    storageSettings.quotaGb = quota
+  }
+  if (body && body.storage && body.storage.localRetentionDays !== undefined) {
+    const days = Number(body.storage.localRetentionDays)
+    if (!Number.isInteger(days) || days < 0 || days > 3650) {
+      sendError(res, 400, 'INVALID_SETTING', 'localRetentionDays 必须是 0–3650 的整数')
+      return
+    }
+    storageSettings.localRetentionDays = days
+    storage.setLocalRetentionDays(days)
+  }
+  if (Object.keys(storageSettings).length) {
+    await repo.settings.setJson('storage', storageSettings)
   }
 
   sendJson(res, 200, {
     ok: true,
     retention: await effectiveRetention(config, repo),
-    storage: { quotaGb: await effectiveQuotaGb(config, repo) },
+    storage: {
+      quotaGb: await effectiveQuotaGb(config, repo),
+      localRetentionDays: storage.localRetentionDays,
+    },
+  })
+}
+
+async function handleStorageStatus(req, res) {
+  sendJson(res, 200, {
+    storage: storage.describe(),
+    counts: await repo.events.syncCounts(),
+    health: null,
+  })
+}
+
+async function handleStorageHealth(req, res) {
+  const health = await storage.health()
+  sendJson(res, 200, { storage: storage.describe(), health: health })
+}
+
+async function handleStorageSync(req, res) {
+  if (!requireSameOrigin(req, res)) return
+  let body = {}
+  try {
+    body = await readJsonBody(req, 16 * 1024)
+  } catch (error) {
+    body = {}
+  }
+  if (!mediaSync) {
+    sendError(res, 503, 'STORAGE_NOT_READY', '存储同步器尚未启动')
+    return
+  }
+  if (body.all) await repo.events.retryMediaSync()
+  let result
+  if (body.eventId && body.kind) {
+    result = await mediaSync.syncOne(String(body.eventId), String(body.kind))
+  } else {
+    result = await mediaSync.runOnce(50)
+  }
+  sendJson(res, 200, {
+    ok: true,
+    result: result,
+    counts: await repo.events.syncCounts(),
   })
 }
 
@@ -1575,6 +1758,7 @@ async function handleCleanup(req, res) {
   const result = await runCleanup({
     repo: repo,
     config: config,
+    storage: storage,
     dryRun: !!(body && body.dryRun),
     log: log,
   })
@@ -1698,6 +1882,7 @@ async function handleOverview(req, res) {
   const tokens = await repo.tokens.list()
   const mediaBytes = await repo.events.mediaBytes()
   const quotaBytes = Math.round(await effectiveQuotaGb(config, repo) * 1024 * 1024 * 1024)
+  const syncCounts = await repo.events.syncCounts()
   const databaseBytes = typeof db.sizeBytes === 'function' ? db.sizeBytes() : 0
   const alerts = []
   if (quotaBytes > 0 && mediaBytes / quotaBytes >= 0.8) {
@@ -1708,6 +1893,19 @@ async function handleOverview(req, res) {
     })
   }
   if (contractError) alerts.push({ level: 'warn', code: 'CONTRACT', message: contractError })
+  if (syncCounts.states.failed) {
+    alerts.push({
+      level: 'error',
+      code: 'MEDIA_SYNC_FAILED',
+      message: syncCounts.states.failed + ' 个媒体同步失败，本地副本仍可读；请在系统页重试',
+    })
+  } else if (syncCounts.queue.total) {
+    alerts.push({
+      level: 'info',
+      code: 'MEDIA_SYNC_PENDING',
+      message: syncCounts.queue.total + ' 个媒体等待同步到对象存储',
+    })
+  }
   if (importResult && importResult.imported) {
     alerts.push({ level: 'info', code: 'IMPORTED', message: '已从 v0.1 state.json 导入数据' })
   }
@@ -1731,6 +1929,9 @@ async function handleOverview(req, res) {
       databaseBytes: databaseBytes,
       quotaBytes: quotaBytes,
       percent: quotaBytes > 0 ? mediaBytes / quotaBytes : 0,
+      active: storage.activeName(),
+      localRetentionDays: storage.localRetentionDays,
+      sync: syncCounts,
     },
     tokens: {
       total: tokens.length,
@@ -1755,6 +1956,7 @@ async function handleOverview(req, res) {
 }
 
 async function handleSystem(req, res) {
+  const storageCounts = await repo.events.syncCounts()
   sendJson(res, 200, {
     server: {
       version: pkg.version,
@@ -1785,6 +1987,10 @@ async function handleSystem(req, res) {
       backups: listBackups().length,
     },
     retention: await effectiveRetention(config, repo),
+    storage: Object.assign({}, storage.describe(), {
+      counts: storageCounts,
+      sync: storageCounts,
+    }),
     timezone: config.timezone,
     nightStartHour: config.nightStartHour,
     admin: {
@@ -1923,10 +2129,11 @@ async function handleExportEventZip(req, res, eventId) {
     for (const kind of kinds) {
       const meta = record.media[kind]
       if (!meta) continue
-      const file = resolveMediaPath(config.mediaDir, meta.file)
-      if (!file || !fs.existsSync(file)) continue
-      const extension = path.extname(meta.file || '').replace(/^\./, '') || 'bin'
-      await zip.addFile(kind + '.' + extension, file, new Date(meta.uploaded_at || Date.now()))
+      const opened = await openMediaStream(meta)
+      if (!opened) continue
+      const extension = path.extname(meta.file || meta.local_key || '').replace(/^\./, '') || 'bin'
+      await zip.addStream(kind + '.' + extension, opened.stream,
+        new Date(meta.uploaded_at || Date.now()))
     }
     await zip.finish()
   } catch (error) {
@@ -1984,6 +2191,10 @@ function handleReloadContract(req, res) {
 
 async function handleClear(req, res) {
   if (!requireSameOrigin(req, res)) return
+  const mediaRows = await repo.db.all(
+    'SELECT event_id, kind, storage, file_key, local_key, size FROM event_media'
+  )
+  if (mediaRows.length) await deleteMediaObjects(storage, config, mediaRows, log)
   await repo.events.clearAll()
   await repo.db.run('DELETE FROM request_log')
   const mediaRoot = path.resolve(config.mediaDir)
@@ -1996,6 +2207,15 @@ async function handleClear(req, res) {
   }
   fs.rmSync(mediaRoot, { recursive: true, force: true })
   fs.mkdirSync(mediaRoot, { recursive: true })
+  const localDir = path.resolve(storage.profile('local').dir)
+  if (localDir !== mediaRoot) {
+    const localRootCheck = path.parse(localDir).root
+    if (localDir !== localRootCheck && localDir !== dataRoot &&
+        dataRoot.indexOf(localDir + path.sep) !== 0) {
+      fs.rmSync(localDir, { recursive: true, force: true })
+      fs.mkdirSync(localDir, { recursive: true })
+    }
+  }
   Object.keys(stats).forEach(function (key) { stats[key] = 0 })
   requestLog.length = 0
   res.note = 'cleared'
@@ -2310,6 +2530,33 @@ async function handleRequest(req, res) {
     return
   }
 
+  if (pathname === '/api/storage') {
+    if (req.method !== 'GET') {
+      methodNotAllowed(res, ['GET'])
+      return
+    }
+    await handleStorageStatus(req, res)
+    return
+  }
+
+  if (pathname === '/api/storage/health') {
+    if (req.method !== 'GET') {
+      methodNotAllowed(res, ['GET'])
+      return
+    }
+    await handleStorageHealth(req, res)
+    return
+  }
+
+  if (pathname === '/api/storage/sync') {
+    if (req.method !== 'POST') {
+      methodNotAllowed(res, ['POST'])
+      return
+    }
+    await handleStorageSync(req, res)
+    return
+  }
+
   if (pathname === '/api/settings') {
     if (req.method === 'GET') {
       await handleSettingsGet(req, res)
@@ -2541,6 +2788,8 @@ function printBanner(server) {
     '  端点      ' + (contract ? contract.endpoints.length : 0) + ' 个（openapi.yaml）',
     '  数据库    ' + db.driver + ' · ' + (db.driver === 'sqlite' ? db.file : 'external'),
     '  媒体      ' + config.mediaDir,
+    '  存储      ' + storage.activeName() + ' · ' +
+      ((storage.config.storage.profiles[storage.activeName()] || {}).driver || 'local'),
     '  监听      ' + config.host + ':' + port,
     '  ────────────────────────────────────────────────',
     '  停止：Ctrl+C',
@@ -2580,9 +2829,20 @@ server.on('error', function (error) {
 async function start() {
   try {
     await db.init()
+    await storage.init()
+    const storageSettings = await repo.settings.getJson('storage', null)
+    if (storageSettings && storageSettings.localRetentionDays !== undefined) {
+      storage.setLocalRetentionDays(storageSettings.localRetentionDays)
+    }
     await repo.tokens.ensureBootstrap(config.token)
     importResult = await maybeImportV01({ config: config, repo: repo, log: log })
     adminState = await ensureAdmin({ config: config, repo: repo, log: log })
+    mediaSync = createMediaSync({
+      repo: repo,
+      storage: storage,
+      config: config,
+      log: log,
+    })
   } catch (error) {
     console.error('[db] 初始化失败：' + error.message)
     process.exit(1)
@@ -2608,7 +2868,8 @@ async function start() {
     }
   }, 60 * 60 * 1000)
   if (pruneTimer.unref) pruneTimer.unref()
-  scheduleCleanup({ repo: repo, config: config, log: log })
+  scheduleCleanup({ repo: repo, config: config, log: log, storage: storage })
+  if (mediaSync) mediaSync.start()
 
   server.listen(config.port, config.host, function () {
     printBanner(server)
@@ -2620,6 +2881,7 @@ async function shutdown(signal) {
   if (shuttingDown) return
   shuttingDown = true
   log('[server] 收到 ' + signal + '，关闭数据库并退出…')
+  if (mediaSync) mediaSync.stop()
   try {
     await db.close()
   } catch (error) {

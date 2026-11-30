@@ -10,6 +10,21 @@ driver uses `mysql2` (MIT, see below).
 an optional dependency and only loaded when `database.driver` is `mysql` or
 `MMA_DB_DRIVER=mysql`.
 
+## Optional object storage SDKs
+
+These are optional dependencies, loaded only when the corresponding storage driver
+is configured:
+
+| Package | License | Project |
+| --- | --- | --- |
+| `@aws-sdk/client-s3` | Apache-2.0 | https://github.com/aws/aws-sdk-js-v3 |
+| `@aws-sdk/lib-storage` | Apache-2.0 | https://github.com/aws/aws-sdk-js-v3 |
+| `@aws-sdk/s3-request-presigner` | Apache-2.0 | https://github.com/aws/aws-sdk-js-v3 |
+| `ali-oss` | MIT | https://github.com/ali-sdk/ali-oss |
+| `cos-nodejs-sdk-v5` | MIT | https://github.com/tencentyun/cos-nodejs-sdk-v5 |
+
+The default `local` media driver does not load any of them.
+
 ## Bundled contract snapshot (`contract/`)
 
 `contract/openapi.yaml`, `contract/event.schema.json`, `contract/examples/` and

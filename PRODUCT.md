@@ -29,13 +29,13 @@ web
 
 ## Capabilities and Constraints
 
-- 已确认：SQLite 内置默认、MySQL 可选；媒体本地磁盘（S3 兼容对象存储二期）；多 Token 可吊销；单管理员口令；按类型保留（事件元数据 / 图片 / 视频分开）；收藏豁免清理；导出 CSV / JSONL / 单事件 ZIP。
+- 已确认：SQLite 内置默认、MySQL 可选；媒体本地磁盘默认，S3 兼容 / 阿里云 OSS / 腾讯云 COS 对象存储已落地（本地优先 + 异步同步）；多 Token 可吊销；单管理员口令；按类型保留（事件元数据 / 图片 / 视频分开）；收藏豁免清理；导出 CSV / JSONL / 单事件 ZIP。
 - 已确认：无终端用户账号、无角色权限、无多租户隔离；Token 只做客户端认证与来源归属。
-- 已确认：Node 22.13+（推荐 24 LTS）；SQLite 路径保持零 npm 运行时依赖；MySQL 用户需要 `mysql2`。
+- 已确认：Node 22.13+（推荐 24 LTS）；SQLite 路径保持零 npm 运行时依赖；MySQL 用户需要 `mysql2`；对象存储用户需要 optional SDK。
 - 已确认：前端保持原生 HTML/CSS/ES Module，无构建步骤，CSP 只允许同源资源。
 - 契约新增字段不能阻塞上报；数据库只索引稳定字段，原始 payload 完整保留。
-- 单实例为默认部署；MySQL 多实例需要共享媒体存储，暂不承诺。
-- 未决：对象存储的具体供应商与签名方式；PostgreSQL 是否加入；多实例横向扩展。
+- 单实例为默认部署；MySQL 多实例需要共享媒体存储与队列，暂不承诺。
+- 未决：原生七牛 / Azure / GCS 是否加入；PostgreSQL 是否加入；多实例横向扩展。
 
 ## Brand Commitments
 
