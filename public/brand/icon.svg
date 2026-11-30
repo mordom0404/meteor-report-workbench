@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">地球地平线与射电天文台</title>
+  <desc id="desc">透明背景的矢量图标：黄橙色射电望远镜立于蓝青色地球弧形地平线上，地表有青色点线网络，望远镜位于画面中央，天空中点缀着少量星点。</desc>
+  <defs>
+    <linearGradient id="earth-gradient" x1="660" y1="620" x2="380" y2="1050" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#08B5C1"/>
+      <stop offset="0.43" stop-color="#086589"/>
+      <stop offset="1" stop-color="#030A36"/>
+    </linearGradient>
+  </defs>
+  <g id="sky-stars">
+    <circle cx="220" cy="230" r="6" fill="#21E3EF"/>
+    <circle cx="706" cy="145" r="5" fill="#FFDA00"/>
+    <circle cx="800" cy="310" r="7" fill="#21E3EF"/>
+    <circle cx="208" cy="475" r="5" fill="#21E3EF"/>
+    <path d="M810 475L814 487L826 491L814 495L810 507L806 495L794 491L806 487Z" fill="#FFDA00"/>
+  </g>
+  <g id="earth">
+    <path id="earth-surface" d="M0 716Q512 544 1024 716V1024H0Z" fill="url(#earth-gradient)"/>
+    <g id="network-links" stroke="#21E3EF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M170 750L236 684L495 706L785 681L882 775L828 930L453 960L365 817L170 750"/>
+      <path d="M236 684L785 681" opacity="0.45"/>
+      <path d="M495 706L365 817L657 831L495 706"/>
+      <path d="M657 831L882 775M657 831L828 930M365 817L134 905"/>
+    </g>
+    <g id="network-nodes" fill="#21E3EF">
+      <circle cx="236" cy="684" r="9"/>
+      <circle cx="495" cy="706" r="11"/>
+      <circle cx="785" cy="681" r="9"/>
+      <circle cx="170" cy="750" r="11"/>
+      <circle cx="365" cy="817" r="12"/>
+      <circle cx="657" cy="831" r="12"/>
+      <circle cx="882" cy="775" r="12"/>
+      <circle cx="134" cy="905" r="12"/>
+      <circle cx="453" cy="960" r="12"/>
+      <circle cx="828" cy="930" r="12"/>
+    </g>
+  </g>
+  <g id="observatory" transform="translate(22 72)">
+    <g id="telescope-mount">
+      <path d="M424 491H478L536 660H374Z" fill="#FF9910"/>
+      <path d="M451 506H478L536 660H481Z" fill="#FF6411"/>
+      <rect x="344" y="651" width="222" height="31" rx="15.5" fill="#FFDA00"/>
+      <circle cx="448" cy="495" r="39" fill="#FF6411"/>
+      <circle cx="448" cy="495" r="17" fill="#FFDA00"/>
+    </g>
+    <g id="radio-dish" transform="translate(490 355) rotate(32)">
+      <path id="dish-shell" d="M-215 0Q0 320 215 0Z" fill="#FF9910"/>
+      <path id="dish-shade" d="M0 160Q132 147 215 0Q140 145 0 160Z" fill="#FF6411"/>
+      <ellipse id="dish-aperture" cx="0" cy="0" rx="215" ry="43" fill="#FFDA00"/>
+      <g id="receiver-supports" stroke="#FF9910" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M-163 -4L0 -155L163 -4M0 -155V20"/>
+      </g>
+      <rect id="receiver" x="-20" y="-181" width="40" height="58" rx="12" fill="#FFDA00"/>
+      <rect x="-12" y="-181" width="24" height="15" rx="7.5" fill="#FF6411"/>
+    </g>
+  </g>
+</svg>
