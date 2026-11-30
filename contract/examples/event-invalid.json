@@ -1,0 +1,20 @@
+{
+  "schema": "mma.event/1",
+  "event_id": "demo-invalid-event",
+  "revision": 0,
+  "source": {
+    "app": "Meteor Master AI",
+    "version": "5.15.0",
+    "mode": "live"
+  },
+  "observed_at": "not-a-date",
+  "site": {
+    "station_id": "",
+    "longitude": 200,
+    "latitude": 25.2
+  },
+  "camera": {
+    "calibrated": true
+  },
+  "targets": []
+}

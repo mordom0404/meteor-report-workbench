@@ -1,0 +1,850 @@
+openapi: 3.1.0
+info:
+  title: Meteor Master AI Report API
+  version: 1.0.0-draft
+  summary: 平台侧上报接口 / Platform-side meteor report API
+  description: |
+    中文：
+    本 API 由**平台**实现，Meteor Master AI（MMA）作为客户端调用。平台收到 MMA 推送的流星事件后，
+    按 event_id + revision 做幂等 upsert，并把事件归档到自己的系统。
+
+    这是当前 1.0 契约：元数据 + 可选媒体（preview / video / track_image）。
+    video 在通道勾选后必传（MMA 先切片成功再创建事件）；track_image 只上传已生成的文件，
+    MMA 不会为上报自动导出轨迹图。
+
+    相关文件：
+    - 事件 JSON Schema：./event.schema.json
+    - 中文接入指南：./README.md
+    - English guide：./README.en.md
+    - 完整示例：./examples/
+
+    English:
+    This API is implemented by the **platform**; Meteor Master AI (MMA) is the client.
+    The platform receives meteor events pushed by MMA, upserts them idempotently by
+    event_id + revision, and archives them in its own system.
+
+    This is the current 1.0 contract: metadata + optional media (preview / video / track_image).
+    video is required when enabled on the channel (MMA clips it before creating the event);
+    track_image is uploaded only when already generated; MMA never auto-exports it for reporting.
+
+    Related files:
+    - Event JSON Schema: ./event.schema.json
+    - Chinese guide: ./README.md
+    - English guide: ./README.en.md
+    - Full examples: ./examples/
+  contact:
+    name: Meteor Master AI
+    url: https://meteormaster.ai
+  x-mma-schema: mma.event/1
+  x-mma-status: draft
+  x-mma-idempotency:
+    header: Idempotency-Key
+    required: true
+    format: <event_id>:<revision>
+    retention: 7 days
+    duplicate_response: 200
+    conflict_response: 409
+  x-mma-retry-policy:
+    retry_status: [408, 425, 429, 500, 502, 503, 504]
+    permanent_status: [400, 401, 403, 404, 409, 413, 415, 422]
+    backoff: exponential with jitter; 1s, 5s, 15s, 1m, 5m, 15m, 1h; max 72h
+    max_attempts: 12
+  x-mma-media:
+    current: [preview, video, track_image]
+    preview: optional; upload when available
+    video: required when channel media.video=true; clipped before event creation
+    track_image: optional; upload only when already generated
+    upload: PUT raw bytes, streamed; max size from GET /v1/health
+servers:
+  - url: https://your-platform.example.com
+    description: 平台生产地址，由用户在 MMA 中配置 / Platform base URL configured in MMA
+  - url: http://127.0.0.1:8787
+    description: 本地参考服务器 / Local reference server for development
+tags:
+  - name: Health
+    description: 存活与鉴权探测 / Liveness and auth checks
+  - name: Events
+    description: 事件创建与更新 / Event creation and updates
+  - name: Media
+    description: 媒体上传 / Media upload
+security:
+  - bearerAuth: []
+paths:
+  /v1/health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: 健康检查 / Health check
+      description: |
+        中文：无需鉴权。平台返回服务存活状态与能力上限；MMA 用它判断地址是否可达。
+        English: No auth required. Returns liveness and capability limits; MMA uses it to check reachability.
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              examples:
+                ok:
+                  value:
+                    ok: true
+                    name: Example Meteor Network
+                    api_version: 1.0.0
+                    max_media_mb: 200
+                    supported_schemas: [mma.event/1]
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/ping:
+    post:
+      tags: [Health]
+      operationId: ping
+      summary: 鉴权与能力探测 / Auth and capability check
+      description: |
+        中文：校验 Token 并返回平台能力；MMA 的「测试连接」按钮调用它。
+        English: Validates the token and returns platform capabilities; used by the MMA "Test connection" button.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ping'
+              examples:
+                ok:
+                  value:
+                    ok: true
+                    platform: Example Meteor Network
+                    account: station-01
+                    capabilities:
+                      media: [preview, video, track_image]
+                      idempotency: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/events:
+    post:
+      tags: [Events]
+      operationId: createEvent
+      summary: 创建或更新事件 / Create or update an event
+      description: |
+        中文：
+        创建事件，或按 event_id + revision 更新事件。同一个 Idempotency-Key 重复提交且 body 相同时，
+        平台必须返回与首次相同的响应（HTTP 200，duplicate=true）；body 不同时返回 409。
+        平台必须容忍重复投递（at-least-once）。
+
+        English:
+        Create an event, or update it by event_id + revision. If the same Idempotency-Key is
+        submitted again with an identical body, the platform MUST return the same response
+        (HTTP 200, duplicate=true); if the body differs, return 409.
+        Platforms MUST tolerate duplicate delivery (at-least-once).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            examples:
+              minimal:
+                summary: 最小事件 / Minimal event
+                externalValue: ./examples/event-minimal.json
+              full:
+                summary: 完整事件 / Full event
+                externalValue: ./examples/event-full.json
+              revision:
+                summary: 修订事件 / Revision update
+                externalValue: ./examples/event-revision.json
+      responses:
+        '201':
+          description: 已创建 / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventAccepted'
+              examples:
+                created:
+                  value:
+                    id: demo-20221214-194147-001
+                    duplicate: false
+                    revision: 1
+                    received_at: '2022-12-14T11:42:03Z'
+        '200':
+          description: 重复提交或已更新 / Duplicate or updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventAccepted'
+              examples:
+                duplicate:
+                  value:
+                    id: demo-20221214-194147-001
+                    duplicate: true
+                    revision: 1
+                    received_at: '2022-12-14T11:42:03Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/events/{event_id}/media/{kind}:
+    put:
+      tags: [Media]
+      operationId: uploadEventMedia
+      summary: 上传事件媒体 / Upload event media
+      description: |
+        中文：
+        以原始字节流上传媒体（不要用 multipart/base64）。Content-Type 必须是真实媒体类型。
+        媒体是可选的；平台应容忍事件只有元数据、没有媒体。
+        MMA 可能上传 preview / video / track_image。preview 与 track_image 有则传；
+        video 在通道勾选时必传，平台应实现 PUT /media/video。
+
+        English:
+        Upload media as raw bytes (no multipart/base64). Content-Type must be the real media type.
+        Media is optional; platforms MUST tolerate events with metadata only.
+        MMA may upload preview / video / track_image. preview and track_image are sent when available;
+        video is required when enabled on the channel, so platforms must implement PUT /media/video.
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/MediaKind'
+        - name: X-Content-SHA256
+          in: header
+          required: false
+          description: 可选的内容 SHA-256（小写十六进制）/ Optional lowercase hex SHA-256 of the body
+          schema:
+            type: string
+            pattern: '^[a-f0-9]{64}$'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+          video/mp4:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: 已上传 / Uploaded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaUploaded'
+              examples:
+                ok:
+                  value:
+                    ok: true
+                    kind: preview
+                    size: 45678
+                    sha256: 6f3a5c2b1d4e8f7a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: |
+        中文：平台签发的 Token，放在 Authorization: Bearer <token>。不要把 Token 放在 URL。
+        English: Platform-issued token in Authorization: Bearer <token>. Never put tokens in URLs.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        中文：本次事件修订的稳定幂等键，格式 `<event_id>:<revision>`。平台至少保留 7 天，用于去重。
+        English: Stable idempotency key for this event revision, formatted as `<event_id>:<revision>`. Platforms should retain it for at least 7 days for deduplication.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 160
+    EventId:
+      name: event_id
+      in: path
+      required: true
+      description: 中文：事件 ID。 / English — Event ID.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    MediaKind:
+      name: kind
+      in: path
+      required: true
+      description: 中文：媒体类型。 / English — Media kind.
+      schema:
+        type: string
+        enum: [video, track_image, preview]
+  schemas:
+    Event:
+      type: object
+      additionalProperties: true
+      description: |
+        中文：一次流星观测事件。平台必须按 event_id + revision 幂等 upsert；未知字段必须忽略。
+        English: A meteor observation event. Platforms MUST upsert by event_id + revision and MUST ignore unknown fields.
+      required: [schema, event_id, revision, source, observed_at, site, camera, targets]
+      properties:
+        schema:
+          type: string
+          const: mma.event/1
+          description: 中文：事件 schema 版本。 / English — Event schema version.
+        event_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+          description: |
+            中文：MMA 生成的稳定事件 ID，重试/重启不变；与 revision 组合成 Idempotency-Key。
+            English: Stable event ID generated by MMA; unchanged across retries/restarts; combined with revision to form Idempotency-Key.
+        revision:
+          type: integer
+          minimum: 1
+          description: |
+            中文：同一 event_id 的修订号，从 1 开始；用户修改后重发时递增。
+            English: Revision number for the same event_id, starting at 1; increment when resending after edits.
+        test:
+          type: boolean
+          default: false
+          description: |
+            中文：true 表示测试事件，平台应校验但不要对外发布。
+            English: true means a test event; validate it but do not publish it.
+        session_id:
+          type: [string, 'null']
+          maxLength: 128
+          description: 中文：可选的观测会话 ID（直播/多分片场景）。 / English — Optional observation session ID (live/multi-segment).
+        source:
+          $ref: '#/components/schemas/EventSource'
+        observed_at:
+          type: string
+          format: date-time
+          description: |
+            中文：事件发生时间，ISO 8601 带时区偏移（不是检测时间）。
+            English: Event time in ISO 8601 with offset (not detection time).
+        detected_at:
+          type: [string, 'null']
+          format: date-time
+          description: 中文：MMA 检出时间。 / English — Detection time in MMA.
+        site:
+          $ref: '#/components/schemas/Site'
+        camera:
+          $ref: '#/components/schemas/Camera'
+        targets:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Target'
+          description: 中文：本次事件包含的目标列表。 / English — Targets contained in this event.
+        media:
+          $ref: '#/components/schemas/Media'
+        annotations:
+          $ref: '#/components/schemas/Annotations'
+        extra:
+          type: object
+          additionalProperties: true
+          description: |
+            中文：保留的扩展字段，平台必须忽略未知内容。
+            English: Reserved extension bag; platforms must ignore unknown content.
+    EventSource:
+      type: object
+      additionalProperties: true
+      required: [app, version, mode]
+      properties:
+        app:
+          type: string
+          const: Meteor Master AI
+        version:
+          type: string
+          description: 中文：MMA 版本号。 / English — MMA version.
+        mode:
+          type: string
+          enum: [video, live, photo]
+          description: 中文：来源模式。 / English — Source mode.
+        machine_id:
+          type: [string, 'null']
+          description: |
+            中文：可选的机器标识；默认不发送，除非渠道显式开启。
+            English: Optional machine identifier; omitted unless explicitly enabled per channel.
+    Site:
+      type: object
+      additionalProperties: true
+      required: [station_id, longitude, latitude]
+      properties:
+        station_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 中文：平台分配的站点 ID。 / English — Station ID assigned by the platform.
+        name:
+          type: [string, 'null']
+          maxLength: 256
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+          description: 中文：经度，东正西负。 / English — Longitude, east positive.
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+          description: 中文：纬度，北正南负。 / English — Latitude, north positive.
+        altitude_m:
+          type: [number, 'null']
+          description: 中文：海拔（米）。 / English — Altitude in meters.
+        organization:
+          type: [string, 'null']
+          maxLength: 256
+        region:
+          type: [string, 'null']
+          maxLength: 256
+          description: 中文：地区文本。 / English — Free-form region text.
+    Camera:
+      type: object
+      additionalProperties: true
+      required: [calibrated]
+      properties:
+        camera_id:
+          type: [string, 'null']
+          maxLength: 128
+        model:
+          type: [string, 'null']
+          maxLength: 128
+        calibrated:
+          type: boolean
+          description: |
+            中文：是否已标定；false 时方位/高度/赤经赤纬可能不可用。
+            English: Whether the camera is calibrated; when false, azimuth/altitude/RA/Dec may be unavailable.
+        calibration_residual_px:
+          type: [number, 'null']
+          minimum: 0
+        fisheye:
+          type: [boolean, 'null']
+        fov_deg:
+          type: [number, 'null']
+          exclusiveMinimum: 0
+          maximum: 360
+        focal_length_mm:
+          type: [number, 'null']
+          exclusiveMinimum: 0
+        resolution:
+          $ref: '#/components/schemas/Resolution'
+    Resolution:
+      type: object
+      additionalProperties: true
+      required: [width, height]
+      properties:
+        width:
+          type: integer
+          minimum: 1
+        height:
+          type: integer
+          minimum: 1
+    Target:
+      type: object
+      additionalProperties: true
+      required: [target_id, class, start, end]
+      properties:
+        target_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        class:
+          type: string
+          enum: [meteor, plane_satellite, red_sprite, lightning, dropped, bugs, other]
+          description: |
+            中文：目标类型；流星平台通常只处理 meteor。
+            English: Target class; meteor platforms usually process only meteor.
+        start:
+          $ref: '#/components/schemas/Point'
+        end:
+          $ref: '#/components/schemas/Point'
+        duration_ms:
+          type: [integer, 'null']
+          minimum: 0
+        detector_score:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: |
+            中文：检测器置信度（0–1），仅作参考，不是校准概率。
+            English: Detector score (0–1), advisory only, not a calibrated probability.
+        meteor_shower:
+          anyOf:
+            - $ref: '#/components/schemas/MeteorShower'
+            - type: 'null'
+          description: |
+            中文：最匹配的流星雨（按 distance_deg 取最小）；没有匹配时省略或为 null。
+            English: Best matching shower (smallest distance_deg); omit or use null when none match.
+    Point:
+      type: object
+      additionalProperties: true
+      required: [x, y]
+      properties:
+        x:
+          type: number
+          description: |
+            中文：像素 x，原点左上角，参照 camera.resolution.width。
+            English: Pixel x, origin top-left, relative to camera.resolution.width.
+        y:
+          type: number
+          description: |
+            中文：像素 y，原点左上角，参照 camera.resolution.height。
+            English: Pixel y, origin top-left, relative to camera.resolution.height.
+        azimuth_deg:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 360
+          description: 中文：方位角，0=正北，90=正东。 / English — Azimuth, 0=north, 90=east.
+        altitude_deg:
+          type: [number, 'null']
+          minimum: -90
+          maximum: 90
+          description: 中文：高度角，0=地平线。 / English — Altitude, 0=horizon.
+        ra_deg:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 360
+          description: 中文：赤经（度）。 / English — Right ascension in degrees.
+        dec_deg:
+          type: [number, 'null']
+          minimum: -90
+          maximum: 90
+          description: 中文：赤纬（度）。 / English — Declination in degrees.
+    MeteorShower:
+      type: object
+      additionalProperties: true
+      required: [iau_no, designation]
+      properties:
+        iau_no:
+          type: string
+        designation:
+          type: string
+        designation_cn:
+          type: [string, 'null']
+        distance_deg:
+          type: [number, 'null']
+          minimum: 0
+        radiant_ra_deg:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 360
+        radiant_dec_deg:
+          type: [number, 'null']
+          minimum: -90
+          maximum: 90
+    Media:
+      type: object
+      additionalProperties: true
+      description: |
+        中文：媒体声明。只列出将要上传的媒体；平台应容忍缺失（媒体是可选的）。
+        English: Media declarations. Only list media that will be uploaded; platforms must tolerate missing media.
+      properties:
+        video:
+          $ref: '#/components/schemas/MediaItem'
+        track_image:
+          $ref: '#/components/schemas/MediaItem'
+        preview:
+          $ref: '#/components/schemas/MediaItem'
+    MediaItem:
+      type: object
+      additionalProperties: true
+      required: [name, content_type, size]
+      properties:
+        name:
+          type: string
+          maxLength: 256
+        content_type:
+          type: string
+          examples: [image/jpeg, video/mp4]
+        size:
+          type: integer
+          minimum: 0
+        sha256:
+          type: [string, 'null']
+          pattern: '^[a-f0-9]{64}$'
+    Annotations:
+      type: object
+      additionalProperties: true
+      properties:
+        color:
+          type: [string, 'null']
+          enum: [white, yellow, green, orange, other, null]
+        fragmentation:
+          type: [string, 'null']
+          enum: [yes, no, unknown, null]
+        sound:
+          type: [string, 'null']
+          enum: [yes, no, unknown, null]
+        moon:
+          type: [string, 'null']
+          enum: [severe, moderate, none, unknown, null]
+        notes:
+          type: [string, 'null']
+          maxLength: 2000
+    Health:
+      type: object
+      additionalProperties: true
+      required: [ok, api_version]
+      properties:
+        ok:
+          type: boolean
+        name:
+          type: string
+        api_version:
+          type: string
+        max_media_mb:
+          type: [integer, 'null']
+        supported_schemas:
+          type: array
+          items:
+            type: string
+    Ping:
+      type: object
+      additionalProperties: true
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+        platform:
+          type: string
+        account:
+          type: [string, 'null']
+        capabilities:
+          type: object
+          additionalProperties: true
+    EventAccepted:
+      type: object
+      additionalProperties: true
+      required: [id, received_at]
+      properties:
+        id:
+          type: string
+          description: 中文：平台事件 ID。 / English — Platform event ID.
+        duplicate:
+          type: boolean
+        revision:
+          type: integer
+        received_at:
+          type: string
+          format: date-time
+        upload_urls:
+          type: object
+          additionalProperties:
+            type: string
+            format: uri
+          description: |
+            中文：可选的预签名上传地址；缺省时用 PUT /v1/events/{id}/media/{kind}。
+            English: Optional presigned upload URLs; fall back to PUT /v1/events/{id}/media/{kind}.
+    MediaUploaded:
+      type: object
+      additionalProperties: true
+      required: [ok, kind, size]
+      properties:
+        ok:
+          type: boolean
+        kind:
+          type: string
+          enum: [video, track_image, preview]
+        size:
+          type: integer
+          minimum: 0
+        sha256:
+          type: [string, 'null']
+    Error:
+      type: object
+      additionalProperties: true
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: true
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: 中文：稳定的错误码。 / English — Stable error code.
+            message:
+              type: string
+              description: 中文：可直接展示的说明。 / English — Human-readable message.
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorDetail'
+            request_id:
+              type: [string, 'null']
+    ErrorDetail:
+      type: object
+      additionalProperties: true
+      properties:
+        path:
+          type: string
+          description: 中文：字段路径。 / English — Field path.
+        issue:
+          type: string
+          description: 中文：问题说明。 / English — Issue description.
+  responses:
+    BadRequest:
+      description: 请求体或字段不合法 / Invalid request body or fields
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            invalid:
+              value:
+                error:
+                  code: INVALID_EVENT
+                  message: 'targets[0].start.azimuth_deg must be between 0 and 360'
+                  details:
+                    - path: 'targets[0].start.azimuth_deg'
+                      issue: out_of_range
+                  request_id: req_demo_001
+    Unauthorized:
+      description: 缺少或无效的 Token / Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            unauthorized:
+              value:
+                error:
+                  code: UNAUTHORIZED
+                  message: Missing or invalid bearer token
+                  request_id: req_demo_002
+    Forbidden:
+      description: Token 无权限 / Token lacks permission
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            forbidden:
+              value:
+                error:
+                  code: FORBIDDEN
+                  message: This token cannot create events for the requested station
+                  request_id: req_demo_003
+    NotFound:
+      description: 事件不存在 / Event not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            not_found:
+              value:
+                error:
+                  code: EVENT_NOT_FOUND
+                  message: Event demo-20221214-194147-001 does not exist
+                  request_id: req_demo_004
+    Conflict:
+      description: 幂等冲突或修订冲突 / Idempotency or revision conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            idempotency_conflict:
+              value:
+                error:
+                  code: IDEMPOTENCY_CONFLICT
+                  message: The same Idempotency-Key was used with a different body
+                  request_id: req_demo_005
+    PayloadTooLarge:
+      description: 请求体或媒体超过平台上限 / Payload or media exceeds the platform limit
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            too_large:
+              value:
+                error:
+                  code: PAYLOAD_TOO_LARGE
+                  message: Media exceeds the 200 MB limit
+                  request_id: req_demo_006
+    UnsupportedMediaType:
+      description: Content-Type 不受支持 / Unsupported Content-Type
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            unsupported:
+              value:
+                error:
+                  code: UNSUPPORTED_MEDIA_TYPE
+                  message: Content-Type must be application/json or a supported media type
+                  request_id: req_demo_007
+    RateLimited:
+      description: 平台限流，稍后重试 / Rate limited, retry later
+      headers:
+        Retry-After:
+          description: 中文：建议等待秒数。 / English — Suggested wait in seconds.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            rate_limited:
+              value:
+                error:
+                  code: RATE_LIMITED
+                  message: Too many requests; retry after 60 seconds
+                  request_id: req_demo_008
+    InternalError:
+      description: 平台内部错误 / Platform internal error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            internal:
+              value:
+                error:
+                  code: INTERNAL_ERROR
+                  message: Unexpected server error
+                  request_id: req_demo_009

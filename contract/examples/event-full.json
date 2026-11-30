@@ -1,0 +1,83 @@
+{
+  "schema": "mma.event/1",
+  "event_id": "demo-20221214-194147-002",
+  "revision": 1,
+  "test": true,
+  "session_id": "live-20221214-1941",
+  "source": {
+    "app": "Meteor Master AI",
+    "version": "5.15.0",
+    "mode": "live"
+  },
+  "observed_at": "2022-12-14T19:41:47+08:00",
+  "detected_at": "2022-12-14T19:42:03+08:00",
+  "site": {
+    "station_id": "DEMO-STATION-01",
+    "name": "Demo Station",
+    "longitude": 100.1,
+    "latitude": 25.2,
+    "altitude_m": 3750,
+    "organization": "Demo Meteor Network",
+    "region": "四川 / Sichuan"
+  },
+  "camera": {
+    "camera_id": "DEMO-CAM-01",
+    "model": "DemoCam 4K",
+    "calibrated": true,
+    "calibration_residual_px": 0.8,
+    "fisheye": true,
+    "fov_deg": 180,
+    "focal_length_mm": 2.8,
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "targets": [
+    {
+      "target_id": "target-001",
+      "class": "meteor",
+      "start": {
+        "x": 812,
+        "y": 402,
+        "azimuth_deg": 261.7,
+        "altitude_deg": 42.2,
+        "ra_deg": 83.1,
+        "dec_deg": 22.4
+      },
+      "end": {
+        "x": 870,
+        "y": 431,
+        "azimuth_deg": 261.3,
+        "altitude_deg": 41.1,
+        "ra_deg": 84.0,
+        "dec_deg": 23.0
+      },
+      "duration_ms": 800,
+      "detector_score": 0.93,
+      "meteor_shower": {
+        "iau_no": "4",
+        "designation": "GEM",
+        "designation_cn": "双子座流星雨",
+        "distance_deg": 3.2,
+        "radiant_ra_deg": 112.5,
+        "radiant_dec_deg": 32.3
+      }
+    }
+  ],
+  "media": {
+    "preview": {
+      "name": "demo-20221214-194147-002-preview.jpg",
+      "content_type": "image/jpeg",
+      "size": 45678,
+      "sha256": "6f3a5c2b1d4e8f7a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a"
+    }
+  },
+  "annotations": {
+    "color": "white",
+    "fragmentation": "yes",
+    "sound": "no",
+    "moon": "moderate",
+    "notes": "Demo payload for integration testing."
+  }
+}

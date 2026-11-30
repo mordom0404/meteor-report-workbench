@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>流星上报工作台 · Meteor Report Workbench</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="offline-banner" class="offline-banner" hidden>无法连接测试服务，正在重试…</div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="pulse" id="status-dot" title="服务状态"></span>
+      <div>
+        <h1>流星上报工作台</h1>
+        <p class="sub"><span id="header-schema">mma.event/1</span><span class="dot-sep">·</span><span id="header-base">—</span></p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="pill" id="pill-uptime">运行 —</span>
+      <span class="pill" id="pill-contract">契约 —</span>
+      <label class="switch"><input type="checkbox" id="auto-refresh" checked /><span>自动刷新</span></label>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats" id="stats"></section>
+
+    <div class="columns">
+      <section class="card">
+        <div class="card-head">
+          <h2>接入信息</h2>
+          <span class="hint">填入 MMA「流星上报 → 自定义平台」</span>
+        </div>
+        <dl class="kv">
+          <dt>Base URL</dt>
+          <dd><code id="base-url">—</code><button class="mini" data-copy="base-url">复制</button></dd>
+          <dt>Token</dt>
+          <dd>
+            <code id="token-value" class="secret">••••••</code>
+            <button class="mini" id="toggle-token">显示</button>
+            <button class="mini" data-copy="token">复制</button>
+          </dd>
+          <dt>媒体上限</dt>
+          <dd id="media-limit">—</dd>
+        </dl>
+        <div class="notice warn" id="media-reject" hidden></div>
+        <div class="actions">
+          <button class="btn primary" id="btn-test">测试连接</button>
+          <button class="btn" id="btn-sample">发送样例事件</button>
+          <button class="btn" id="btn-conformance">运行一致性自检</button>
+          <button class="btn danger" id="btn-clear">清空数据</button>
+        </div>
+        <pre class="output" id="action-output">等待操作…</pre>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>契约</h2>
+          <button class="mini" id="btn-reload">重新加载契约</button>
+        </div>
+        <dl class="kv compact">
+          <dt>API 版本</dt><dd id="c-api">—</dd>
+          <dt>事件 schema</dt><dd id="c-schema">—</dd>
+          <dt>媒体</dt><dd id="c-media">—</dd>
+          <dt>来源</dt><dd id="c-source">—</dd>
+          <dt>最近加载</dt><dd id="c-loaded">—</dd>
+          <dt>目录</dt><dd><code id="c-dir">—</code></dd>
+        </dl>
+        <ul class="endpoints" id="endpoints"></ul>
+        <div class="notice warn" id="contract-warnings" hidden></div>
+        <div class="notice error" id="contract-error" hidden></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>已接收事件 <span class="count" id="event-count">0</span></h2>
+        <span class="hint">点击行查看原始 payload 与预览图</span>
+      </div>
+      <div class="table-wrap">
+        <table class="events">
+          <thead>
+            <tr>
+              <th>事件 ID</th><th>修订</th><th>模式</th><th>站点</th><th>目标</th><th>媒体</th><th>事件时间</th><th>接收时间</th>
+            </tr>
+          </thead>
+          <tbody id="events-body">
+            <tr><td colspan="8" class="empty">还没有收到事件</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>请求日志</h2>
+        <span class="hint">最近 50 条（不含状态页轮询）</span>
+      </div>
+      <div id="requests" class="requests"></div>
+    </section>
+  </main>
+
+  <aside id="drawer" class="drawer" hidden>
+    <div class="drawer-head">
+      <div>
+        <span class="drawer-label">事件详情</span>
+        <h3 id="detail-id">—</h3>
+      </div>
+      <button class="icon-btn" id="detail-close" aria-label="关闭">×</button>
+    </div>
+    <div id="detail-body" class="drawer-body"></div>
+  </aside>
+  <div id="backdrop" class="backdrop" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

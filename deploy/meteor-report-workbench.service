@@ -1,0 +1,26 @@
+[Unit]
+Description=Meteor Report Workbench
+Documentation=https://photohelper.cn/meteormaster
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=meteor
+Group=meteor
+WorkingDirectory=/opt/meteor-report-workbench
+EnvironmentFile=-/etc/meteor-report-workbench.env
+Environment=MMA_TEST_DATA_DIR=/var/lib/meteor-report-workbench
+StateDirectory=meteor-report-workbench
+ExecStart=/usr/bin/node /opt/meteor-report-workbench/server.js
+Restart=on-failure
+RestartSec=2
+
+# Hardening: the app only needs its own data dir and contract/ writable.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/meteor-report-workbench/contract
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,58 @@
+{
+  "schema": "mma.event/1",
+  "event_id": "demo-20221214-194147-001",
+  "revision": 1,
+  "test": true,
+  "source": {
+    "app": "Meteor Master AI",
+    "version": "5.15.0",
+    "mode": "live"
+  },
+  "observed_at": "2022-12-14T19:41:47+08:00",
+  "site": {
+    "station_id": "DEMO-STATION-01",
+    "name": "Demo Station",
+    "longitude": 100.1,
+    "latitude": 25.2
+  },
+  "camera": {
+    "camera_id": "DEMO-CAM-01",
+    "calibrated": true,
+    "fisheye": true,
+    "fov_deg": 180,
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    }
+  },
+  "targets": [
+    {
+      "target_id": "target-001",
+      "class": "meteor",
+      "start": {
+        "x": 812,
+        "y": 402,
+        "azimuth_deg": 261.7,
+        "altitude_deg": 42.2,
+        "ra_deg": 83.1,
+        "dec_deg": 22.4
+      },
+      "end": {
+        "x": 870,
+        "y": 431,
+        "azimuth_deg": 261.3,
+        "altitude_deg": 41.1,
+        "ra_deg": 84.0,
+        "dec_deg": 23.0
+      },
+      "duration_ms": 800,
+      "detector_score": 0.93,
+      "meteor_shower": {
+        "iau_no": "4",
+        "designation": "GEM",
+        "designation_cn": "双子座流星雨",
+        "distance_deg": 3.2
+      }
+    }
+  ]
+}

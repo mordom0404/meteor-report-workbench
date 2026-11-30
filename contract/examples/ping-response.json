@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "platform": "Example Meteor Network",
+  "account": "station-01",
+  "capabilities": {
+    "media": [
+      "preview",
+      "video",
+      "track_image"
+    ],
+    "idempotency": true
+  }
+}

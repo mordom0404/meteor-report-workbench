@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "name": "Example Meteor Network",
+  "api_version": "1.0.0",
+  "max_media_mb": 200,
+  "supported_schemas": [
+    "mma.event/1"
+  ]
+}

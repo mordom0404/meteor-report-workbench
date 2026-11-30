@@ -1,0 +1,13 @@
+{
+  "error": {
+    "code": "INVALID_EVENT",
+    "message": "targets[0].start.azimuth_deg must be between 0 and 360",
+    "details": [
+      {
+        "path": "targets[0].start.azimuth_deg",
+        "issue": "out_of_range"
+      }
+    ],
+    "request_id": "req_demo_001"
+  }
+}
