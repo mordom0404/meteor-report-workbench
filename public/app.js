@@ -163,7 +163,9 @@ async function route() {
   setActiveNav(routeInfo.name)
   const pageName = $('#page-name')
   if (pageName) pageName.textContent = routeInfo.name === 'detail' ? '事件详情' : (TITLES[routeInfo.name] || '总览')
-  document.title = (routeInfo.title || '流星观测台') + ' · 流星观测台'
+  document.title = routeInfo.title
+    ? routeInfo.title + ' · Meteor Master 流星观测台'
+    : 'Meteor Master 流星观测台 · Meteor Master Observatory'
   setMeta('')
   const view = $('#view')
   view.innerHTML = ''

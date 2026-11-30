@@ -722,7 +722,7 @@ POST   /api/maintenance/backup          # SQLite：VACUUM INTO，返回下载
 - **Token**：多 Token，哈希存储、可吊销、可统计、可选站点范围。
 - **交付顺序**：M1 存储 → M2 API → M3 Token/生命周期 → M4 UI → M5 MySQL/部署 → M6 加固；已按此顺序完成。
 - **Node 基线**：22.13+（推荐 24 LTS）；start 脚本和 CI 已按此调整。
-- **产品命名**：控制台称“流星观测台 / Meteor Console”，仓库名保留 Workbench。
+- **产品命名**：**Meteor Master Observatory / Meteor Master 流星观测台**；仓库名保留 `meteor-report-workbench`。
 
 ### 实现与验证
 

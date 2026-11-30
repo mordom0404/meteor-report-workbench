@@ -1,10 +1,10 @@
-# 流星观测台 · Meteor Console
+# Meteor Master 流星观测台
 
 [![ci](https://github.com/mordom0404/meteor-report-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/mordom0404/meteor-report-workbench)
 
-把一台服务器变成可自部署的流星观测控制台：接收 Meteor Master AI（MMA）上报的
-流星事件、预览图、轨迹图与视频，可靠落库，按夜/站点/相机/类别/流星雨/上报者回看，
-并能把 Token 分发给自己的私域用户。
+**Meteor Master Observatory** · 把一台服务器变成可自部署的流星观测控制台：接收
+Meteor Master AI（MMA）上报的流星事件、预览图、轨迹图与视频，可靠落库，
+按夜/站点/相机/类别/流星雨/上报者回看，并能把 Token 分发给自己的私域用户。
 
 > 状态：v0.3，可部署的单实例控制台。默认 SQLite + 本地媒体，零外部依赖；
 > 可选 MySQL；可选 S3 兼容 / 阿里云 OSS / 腾讯云 COS 对象存储，媒体本地优先落盘、

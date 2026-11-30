@@ -39,7 +39,7 @@ web
 
 ## Brand Commitments
 
-- 产品名沿用仓库名 **Meteor Report Workbench / 流星上报工作台**，控制台内可称“流星观测台 / Meteor Console”。
+- 产品名：**Meteor Master Observatory / Meteor Master 流星观测台**；仓库 slug 保留 `meteor-report-workbench`，避免链接与部署脚本变化。
 - 中文为主、技术术语保留英文；语气克制、具体、面向操作，不用营销话术。
 - 默认深色“夜间观测台”视觉：深蓝黑底、青绿数据色、琥珀警告色；这是现有实现的延续，不是全新品牌。
 - 不伪造用户、客户、价格、性能基准或部署证明。

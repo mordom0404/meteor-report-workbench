@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict'
-// Meteor Report Workbench / 流星上报工作台
+// Meteor Master Observatory / Meteor Master 流星观测台
 // ---------------------------------------------------------------------------
 // 实现 docs/report-api 的 4 个端点，并额外提供一个状态页 /api/* 调试接口。
 // 契约（openapi.yaml / event.schema.json）在运行时读取，文件变化会自动重载：
@@ -617,7 +617,7 @@ function handleHealth(req, res) {
   stats.health++
   const payload = {
     ok: true,
-    name: 'Meteor Console',
+    name: 'Meteor Master Observatory',
     api_version: contract ? contract.apiVersion : '0.0.0',
     max_media_mb: config.maxMediaMb,
     supported_schemas: contract ? [contract.schemaId] : [],
@@ -636,7 +636,7 @@ async function handlePing(req, res) {
   stats.ping++
   sendJson(res, 200, {
     ok: true,
-    platform: 'Meteor Console',
+    platform: 'Meteor Master Observatory',
     account: req.authToken ? req.authToken.label : 'local',
     token_id: req.authToken ? req.authToken.id : null,
     capabilities: {
@@ -2776,8 +2776,8 @@ function printBanner(server) {
   const contractLabel = contractSource === 'snapshot' ? '内置快照' : 'live'
   const lines = [
     '',
-    '  Meteor Console  v' + pkg.version,
-    '  流星观测台 · 自部署 MMA 上报控制台',
+    '  Meteor Master Observatory  v' + pkg.version,
+    '  Meteor Master 流星观测台 · 自部署 MMA 上报观测台',
     '  ────────────────────────────────────────────────',
     '  控制台    ' + base + '/',
     '  Base URL  ' + base + '     ← 填到 MMA「自定义平台」',

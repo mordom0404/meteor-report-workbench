@@ -97,7 +97,9 @@ async function stopServer() {
 async function verifyHttp() {
   const home = await fetch(BASE + '/')
   assert(home.status === 200, 'GET / returned ' + home.status)
-  assert((await home.text()).indexOf('流星观测台') !== -1, 'console HTML missing brand')
+  const homeHtml = await home.text()
+  assert(homeHtml.indexOf('Meteor Master') !== -1, 'console HTML missing Meteor Master brand')
+  assert(homeHtml.indexOf('流星观测台') !== -1, 'console HTML missing Chinese brand')
 
   const appJs = await fetch(BASE + '/app.js')
   assert(appJs.status === 200, 'GET /app.js returned ' + appJs.status)

@@ -23,6 +23,12 @@
 - System page: active bucket/profile, connection test, manual sync, local-cache setting,
   pending/failed counts; event detail shows per-media sync badge.
 
+### Branding
+
+- Display name is now **Meteor Master Observatory / Meteor Master 流星观测台**.
+  The repository slug remains `meteor-report-workbench`; the English product noun is
+  no longer "Console", to avoid implying control over MMA.
+
 ### Compatibility
 
 - `npm install` now installs optional AWS SDK, `ali-oss`, and `cos-nodejs-sdk-v5`;

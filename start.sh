@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Meteor Report Workbench - macOS / Linux launcher
+# Meteor Master Observatory - macOS / Linux launcher
 set -euo pipefail
 cd "$(dirname "$0")"
 

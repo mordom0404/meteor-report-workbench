@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve Meteor Console.
+Thanks for helping improve Meteor Master Observatory.
 
 ## Requirements
 

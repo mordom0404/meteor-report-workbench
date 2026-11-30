@@ -2,7 +2,7 @@
   "name": "meteor-report-workbench",
   "version": "0.3.0",
   "private": true,
-  "description": "Self-hosted Meteor Console: receive, store and review meteor events from the MMA custom-platform channel.",
+  "description": "Meteor Master Observatory: self-hosted storage and review for meteor events reported by the MMA custom-platform channel.",
   "license": "MIT",
   "author": "Yao Lu <mordom@foxmail.com> (https://photohelper.cn/meteormaster)",
   "homepage": "https://photohelper.cn/meteormaster",

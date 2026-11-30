@@ -1,5 +1,5 @@
 [Unit]
-Description=Meteor Report Workbench
+Description=Meteor Master Observatory
 Documentation=https://photohelper.cn/meteormaster
 After=network-online.target
 Wants=network-online.target

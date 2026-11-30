@@ -1,6 +1,6 @@
 # Security policy
 
-Meteor Console is a self-hosted single-instance console. It is not a hardened
+Meteor Master Observatory is a self-hosted single-instance deployment. It is not a hardened
 multi-tenant SaaS; read the boundaries below before exposing it.
 
 ## Defaults

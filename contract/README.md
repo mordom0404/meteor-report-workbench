@@ -1,7 +1,7 @@
 # Bundled contract snapshot
 
 This directory is a self-contained snapshot of the Meteor Master AI report API
-contract. It lets Meteor Console run on a machine that does not have
+contract. It lets Meteor Master Observatory run on a machine that does not have
 the Meteor Master AI source tree.
 
 Contents:

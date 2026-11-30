@@ -1,4 +1,4 @@
-# Meteor Console - third-party notices
+# Meteor Master Observatory - third-party notices
 
 This project is original code (MIT). The default SQLite deployment has **no runtime
 npm dependencies**; it only uses Node.js built-in modules. The optional MySQL

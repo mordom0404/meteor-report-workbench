@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 set "APP_DIR=%~dp0"
-title Meteor Report Workbench
+title Meteor Master Observatory
 
 if not exist "%APP_DIR%logs" mkdir "%APP_DIR%logs" 2>nul
 set "START_LOG=%APP_DIR%logs\start-cmd.log"
@@ -39,7 +39,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo Starting Meteor Report Workbench...
+echo Starting Meteor Master Observatory...
 echo Directory: %APP_DIR%
 echo.
 "%NODE_CMD%" --disable-warning=ExperimentalWarning "%APP_DIR%server.js"

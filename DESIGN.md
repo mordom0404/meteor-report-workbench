@@ -1,4 +1,4 @@
-# Design · 流星观测台
+# Design · Meteor Master 流星观测台
 
 This file records the shipped visual system. It is the reference for future console work;
 product truth lives in [PRODUCT.md](PRODUCT.md), API design in
