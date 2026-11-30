@@ -1,8 +1,8 @@
 {
   "name": "meteor-report-workbench",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "A local workbench for the Meteor Master AI report API: receive, inspect and replay meteor events from the MMA custom-platform channel.",
+  "description": "Self-hosted Meteor Console: receive, store and review meteor events from the MMA custom-platform channel.",
   "license": "MIT",
   "author": "Yao Lu <mordom@foxmail.com> (https://photohelper.cn/meteormaster)",
   "homepage": "https://photohelper.cn/meteormaster",
@@ -15,11 +15,13 @@
   },
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --disable-warning=ExperimentalWarning server.js",
     "conformance": "node scripts/conformance.js",
     "smoke": "node scripts/smoke.js",
     "deliver-check": "node scripts/deliver-check.js",
     "sync-contract": "node scripts/sync-contract.js",
+    "backup": "node scripts/backup.js",
+    "doctor": "node scripts/doctor.js",
     "test": "node scripts/self-check.js",
     "check": "node scripts/conformance.js && node scripts/smoke.js"
   },
@@ -27,11 +29,16 @@
     "meteor",
     "report-api",
     "webhook",
-    "test-workbench",
-    "astronomy"
+    "console",
+    "astronomy",
+    "sqlite",
+    "mysql"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=22.13"
+  },
+  "optionalDependencies": {
+    "mysql2": "^3.11.0"
   },
   "os": [
     "darwin",

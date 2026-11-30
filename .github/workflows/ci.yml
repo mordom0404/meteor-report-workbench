@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
-        node: [18.x, 20.x, 22.x]
+        node: [22.x, 24.x]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -22,3 +22,45 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Self test (starts a temporary server)
         run: npm test
+
+  mysql:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: meteor
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+      - name: Install MySQL driver
+        run: npm install --no-audit --no-fund
+      - name: Start server with MySQL
+        env:
+          MMA_DB_DRIVER: mysql
+          MMA_DB_URL: mysql://root:root@127.0.0.1:3306/meteor
+          MMA_REPORT_TOKEN: test-token
+          MMA_REPORT_API_DIR: ./contract
+          MMA_TEST_HOST: 127.0.0.1
+          PORT: 8792
+          MMA_TEST_DATA_DIR: /tmp/mrw-mysql-data
+        run: |
+          mkdir -p /tmp/mrw-mysql-data
+          node server.js > /tmp/mrw-mysql.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8792/v1/health > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8792/v1/health > /dev/null
+          node scripts/conformance.js http://127.0.0.1:8792 test-token
+          node scripts/smoke.js http://127.0.0.1:8792 test-token

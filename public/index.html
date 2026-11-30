@@ -3,118 +3,129 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
-  <title>流星上报工作台 · Meteor Report Workbench</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <meta name="color-scheme" content="dark" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" />
+  <title>流星观测台 · Meteor Console</title>
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/pages.css" />
 </head>
 <body>
-  <div id="offline-banner" class="offline-banner" hidden>无法连接测试服务，正在重试…</div>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.8" cy="6" r="1"/><circle cx="3.8" cy="12" r="1"/><circle cx="3.8" cy="18" r="1"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M17 12v3M20 12v2"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M4.4 4.4l1.7 1.7M17.9 17.9l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.4 19.6l1.7-1.7M17.9 6.1l1.7-1.7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7"/><path d="M20 4v7h-7"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-6 6 6 6 0 0 1-6-6V8ZM12 17v4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="m9 3 6 6M14 4l6 6-3 3-3-1-4 4 1 4-2 2-5-5 2-2 4 1 4-4-1-3 3-3Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="1.5"/><path d="m15 10 6-3v10l-6-3"/></symbol>
+    <symbol id="i-track" viewBox="0 0 24 24"><path d="M3 19 19 5M7 19h12V7"/><circle cx="7" cy="19" r="1.4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5M12 17.5v.1"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="12" rx="1.5"/><path d="M15.5 8.5v-4h-11v12h4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M8 12h10"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8.2 8.2 0 1 0 20 14.5Z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.6 5.8 6.4.6-4.8 4.3 1.4 6.3-5.6-3.3-5.6 3.3 1.4-6.3L3 9.4l6.4-.6L12 3Z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18M6 12h12M10 19h4"/></symbol>
+  </svg>
 
-  <header class="topbar">
-    <div class="brand">
-      <span class="pulse" id="status-dot" title="服务状态"></span>
-      <div>
-        <h1>流星上报工作台</h1>
-        <p class="sub"><span id="header-schema">mma.event/1</span><span class="dot-sep">·</span><span id="header-base">—</span></p>
-      </div>
-    </div>
-    <div class="top-actions">
-      <span class="pill" id="pill-uptime">运行 —</span>
-      <span class="pill" id="pill-contract">契约 —</span>
-      <label class="switch"><input type="checkbox" id="auto-refresh" checked /><span>自动刷新</span></label>
-    </div>
-  </header>
+  <div class="app" id="app">
+    <aside class="rail" id="rail">
+      <a class="brand" href="#/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17.5"/><path d="M9 27 24 12M23 9.5h6.5V16"/><circle cx="12" cy="11" r="1.4" class="fill"/><circle cx="30" cy="28" r="1.4" class="fill"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>Meteor</strong><span>Console</span>
+          <small>流星观测台</small>
+        </span>
+      </a>
 
-  <main>
-    <section class="stats" id="stats"></section>
+      <nav class="nav" aria-label="主导航">
+        <a class="nav-item" data-nav="overview" href="#/"><svg class="icon"><use href="#i-grid"/></svg><span>总览</span></a>
+        <a class="nav-item" data-nav="events" href="#/events"><svg class="icon"><use href="#i-list"/></svg><span>事件</span></a>
+        <a class="nav-item" data-nav="stats" href="#/stats"><svg class="icon"><use href="#i-chart"/></svg><span>统计</span></a>
+        <a class="nav-item" data-nav="tokens" href="#/tokens"><svg class="icon"><use href="#i-key"/></svg><span>渠道</span></a>
+        <a class="nav-item" data-nav="system" href="#/system"><svg class="icon"><use href="#i-gear"/></svg><span>系统</span></a>
+      </nav>
 
-    <div class="columns">
-      <section class="card">
-        <div class="card-head">
-          <h2>接入信息</h2>
-          <span class="hint">填入 MMA「流星上报 → 自定义平台」</span>
+      <div class="rail-foot">
+        <div class="rail-status" id="rail-status">
+          <span class="dot" id="rail-dot"></span>
+          <span id="rail-status-text">连接中</span>
         </div>
-        <dl class="kv">
-          <dt>Base URL</dt>
-          <dd><code id="base-url">—</code><button class="mini" data-copy="base-url">复制</button></dd>
-          <dt>Token</dt>
-          <dd>
-            <code id="token-value" class="secret">••••••</code>
-            <button class="mini" id="toggle-token">显示</button>
-            <button class="mini" data-copy="token">复制</button>
-          </dd>
-          <dt>媒体上限</dt>
-          <dd id="media-limit">—</dd>
-        </dl>
-        <div class="notice warn" id="media-reject" hidden></div>
-        <div class="actions">
-          <button class="btn primary" id="btn-test">测试连接</button>
-          <button class="btn" id="btn-sample">发送样例事件</button>
-          <button class="btn" id="btn-conformance">运行一致性自检</button>
-          <button class="btn danger" id="btn-clear">清空数据</button>
+        <div class="rail-meta" id="rail-meta">—</div>
+        <button class="rail-link" id="btn-logout" hidden>
+          <svg class="icon"><use href="#i-logout"/></svg><span>退出控制台</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="shell">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="btn-menu" aria-label="打开导航"><svg class="icon"><use href="#i-menu"/></svg></button>
+        <div class="crumb">
+          <span class="crumb-name" id="page-name">总览</span>
+          <span class="crumb-meta" id="page-meta"></span>
         </div>
-        <pre class="output" id="action-output">等待操作…</pre>
-      </section>
-
-      <section class="card">
-        <div class="card-head">
-          <h2>契约</h2>
-          <button class="mini" id="btn-reload">重新加载契约</button>
+        <form class="search" id="quick-search" role="search">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input id="quick-q" name="q" type="search" placeholder="搜索事件 ID、站点、相机…" autocomplete="off" />
+          <kbd class="search-kbd">/</kbd>
+        </form>
+        <div class="top-actions">
+          <button class="icon-btn" id="btn-refresh" aria-label="刷新" title="刷新"><svg class="icon"><use href="#i-refresh"/></svg></button>
+          <button class="btn ghost" id="btn-connect"><svg class="icon"><use href="#i-plug"/></svg><span>接入信息</span></button>
         </div>
-        <dl class="kv compact">
-          <dt>API 版本</dt><dd id="c-api">—</dd>
-          <dt>事件 schema</dt><dd id="c-schema">—</dd>
-          <dt>媒体</dt><dd id="c-media">—</dd>
-          <dt>来源</dt><dd id="c-source">—</dd>
-          <dt>最近加载</dt><dd id="c-loaded">—</dd>
-          <dt>目录</dt><dd><code id="c-dir">—</code></dd>
-        </dl>
-        <ul class="endpoints" id="endpoints"></ul>
-        <div class="notice warn" id="contract-warnings" hidden></div>
-        <div class="notice error" id="contract-error" hidden></div>
-      </section>
+      </header>
+
+      <main id="view" tabindex="-1"></main>
     </div>
+  </div>
 
-    <section class="card">
-      <div class="card-head">
-        <h2>已接收事件 <span class="count" id="event-count">0</span></h2>
-        <span class="hint">点击行查看原始 payload 与预览图</span>
-      </div>
-      <div class="table-wrap">
-        <table class="events">
-          <thead>
-            <tr>
-              <th>事件 ID</th><th>修订</th><th>模式</th><th>站点</th><th>目标</th><th>媒体</th><th>事件时间</th><th>接收时间</th>
-            </tr>
-          </thead>
-          <tbody id="events-body">
-            <tr><td colspan="8" class="empty">还没有收到事件</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+  <div class="scrim" id="scrim" hidden></div>
 
-    <section class="card">
-      <div class="card-head">
-        <h2>请求日志</h2>
-        <span class="hint">最近 50 条（不含状态页轮询）</span>
+  <div class="login" id="login" hidden>
+    <div class="login-card">
+      <div class="login-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17.5"/><path d="M9 27 24 12M23 9.5h6.5V16"/></svg>
+        </span>
+        <span class="brand-text"><strong>Meteor</strong><span>Console</span><small>流星观测台</small></span>
       </div>
-      <div id="requests" class="requests"></div>
-    </section>
-  </main>
-
-  <aside id="drawer" class="drawer" hidden>
-    <div class="drawer-head">
-      <div>
-        <span class="drawer-label">事件详情</span>
-        <h3 id="detail-id">—</h3>
-      </div>
-      <button class="icon-btn" id="detail-close" aria-label="关闭">×</button>
+      <h1>控制台已锁定</h1>
+      <p>请输入部署时设置的管理员口令。私域上报用户只使用 MMA Token，不需要登录这里。</p>
+      <form id="login-form">
+        <label class="field">
+          <span>管理员口令</span>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required autofocus />
+        </label>
+        <p class="form-error" id="login-error" hidden></p>
+        <button class="btn primary block" type="submit" id="login-submit">进入控制台</button>
+      </form>
+      <p class="login-foot">忘记口令？在服务器上设置 <code>MMA_ADMIN_PASSWORD</code> 后重启。</p>
     </div>
-    <div id="detail-body" class="drawer-body"></div>
-  </aside>
-  <div id="backdrop" class="backdrop" hidden></div>
+  </div>
 
-  <script src="/app.js"></script>
+  <div class="modal-root" id="modal-root" aria-live="polite"></div>
+  <div class="toast-root" id="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

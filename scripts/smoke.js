@@ -237,6 +237,77 @@ async function main() {
     assert(res.json.events.some(function (item) { return item.id === EVENT_ID && item.has_preview }), 'preview missing from state')
   })
 
+  await test('console list / facets / stats / overview work', async function () {
+    const list = await request('GET', '/api/events?test=include&limit=10')
+    assert(list.status === 200, 'list expected 200, got ' + list.status)
+    assert(list.json.items.some(function (item) { return item.id === EVENT_ID }), 'event missing from list')
+    assert(typeof list.json.total === 'number', 'list missing total')
+
+    const facets = await request('GET', '/api/facets')
+    assert(facets.status === 200, 'facets expected 200, got ' + facets.status)
+    assert(Array.isArray(facets.json.stations) && Array.isArray(facets.json.nights), 'facets shape wrong')
+
+    const stats = await request('GET', '/api/stats?groupBy=station&test=include')
+    assert(stats.status === 200, 'stats expected 200, got ' + stats.status)
+    assert(stats.json.summary.events >= 1, 'stats events missing')
+    assert(Array.isArray(stats.json.groups), 'stats groups missing')
+
+    const overview = await request('GET', '/api/overview')
+    assert(overview.status === 200, 'overview expected 200, got ' + overview.status)
+    assert(overview.json.currentNight && Array.isArray(overview.json.hourly), 'overview shape wrong')
+  })
+
+  await test('event patch / revision / logs work', async function () {
+    const patch = await request('PATCH', '/api/events/' + encodeURIComponent(EVENT_ID), {
+      body: { pinned: true, note: 'smoke note' },
+    })
+    assert(patch.status === 200, 'patch expected 200, got ' + patch.status)
+    assert(patch.json.pinned === true && patch.json.note === 'smoke note', 'patch response wrong')
+
+    const revision = await request('GET', '/api/events/' + encodeURIComponent(EVENT_ID) + '/revisions/2')
+    assert(revision.status === 200, 'revision expected 200, got ' + revision.status)
+    assert(revision.json.payload && revision.json.payload.revision === 2, 'revision payload wrong')
+
+    const logs = await request('GET', '/api/logs?eventId=' + encodeURIComponent(EVENT_ID) + '&limit=5')
+    assert(logs.status === 200, 'logs expected 200, got ' + logs.status)
+    assert(Array.isArray(logs.json.items), 'logs items missing')
+  })
+
+  await test('CSV / ZIP export works', async function () {
+    const csv = await request('GET', '/api/export/events?format=csv&test=include')
+    assert(csv.status === 200, 'csv expected 200, got ' + csv.status)
+    assert(csv.buffer.toString('utf8').indexOf('event_id,revision') === 0, 'csv header missing')
+    assert(csv.buffer.toString('utf8').indexOf(EVENT_ID) !== -1, 'csv missing event')
+
+    const zip = await request('GET', '/api/export/events/' + encodeURIComponent(EVENT_ID) + '.zip')
+    assert(zip.status === 200, 'zip expected 200, got ' + zip.status)
+    assert(zip.buffer.slice(0, 2).toString('utf8') === 'PK', 'zip magic missing')
+  })
+
+  await test('soft delete / trash / restore work', async function () {
+    const del = await request('POST', '/api/events/delete', { body: { ids: [EVENT_ID] } })
+    assert(del.status === 200 && del.json.deleted === 1, 'delete failed')
+    const trash = await request('GET', '/api/events?test=include&deleted=trash&limit=20')
+    assert(trash.json.items.some(function (item) { return item.id === EVENT_ID }), 'event missing from trash')
+    const restore = await request('POST', '/api/events/restore', { body: { ids: [EVENT_ID] } })
+    assert(restore.status === 200 && restore.json.restored === 1, 'restore failed')
+  })
+
+  await test('token create / use / revoke works', async function () {
+    const created = await request('POST', '/api/tokens', { body: { label: 'smoke-token' } })
+    assert(created.status === 201 && created.json.token, 'token create failed')
+    const ping = await request('POST', '/v1/ping', {
+      headers: { Authorization: 'Bearer ' + created.json.token },
+    })
+    assert(ping.status === 200, 'new token ping failed')
+    const revoke = await request('POST', '/api/tokens/' + encodeURIComponent(created.json.item.id) + '/revoke', { body: {} })
+    assert(revoke.status === 200 && revoke.json.item.revoked === true, 'revoke failed')
+    const denied = await request('POST', '/v1/ping', {
+      headers: { Authorization: 'Bearer ' + created.json.token },
+    })
+    assert(denied.status === 401, 'revoked token should be rejected')
+  })
+
   if (failures) {
     console.error('\n[smoke] ' + failures + ' check(s) failed')
     process.exit(1)

@@ -12,7 +12,7 @@ WorkingDirectory=/opt/meteor-report-workbench
 EnvironmentFile=-/etc/meteor-report-workbench.env
 Environment=MMA_TEST_DATA_DIR=/var/lib/meteor-report-workbench
 StateDirectory=meteor-report-workbench
-ExecStart=/usr/bin/node /opt/meteor-report-workbench/server.js
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /opt/meteor-report-workbench/server.js
 Restart=on-failure
 RestartSec=2
 

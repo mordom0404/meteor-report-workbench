@@ -1,7 +1,14 @@
-# Meteor Report Workbench - third-party notices
+# Meteor Console - third-party notices
 
-This project is original code (MIT). It has **no runtime npm dependencies**;
-it only uses Node.js built-in modules.
+This project is original code (MIT). The default SQLite deployment has **no runtime
+npm dependencies**; it only uses Node.js built-in modules. The optional MySQL
+driver uses `mysql2` (MIT, see below).
+
+## Optional MySQL driver
+
+`mysql2` (https://github.com/sidorares/node-mysql2), MIT license. It is declared as
+an optional dependency and only loaded when `database.driver` is `mysql` or
+`MMA_DB_DRIVER=mysql`.
 
 ## Bundled contract snapshot (`contract/`)
 
@@ -27,5 +34,5 @@ this project and remains under the Meteor Master AI project's own license.
 
 ## UI
 
-The status page uses system fonts and inline CSS/JavaScript only. It does not
+The console uses system fonts and locally served CSS/JavaScript only. It does not
 load third-party fonts, icon packs, analytics, or CDN resources.

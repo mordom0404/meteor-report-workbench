@@ -97,6 +97,12 @@ async function stopServer() {
 async function verifyHttp() {
   const home = await fetch(BASE + '/')
   assert(home.status === 200, 'GET / returned ' + home.status)
+  assert((await home.text()).indexOf('流星观测台') !== -1, 'console HTML missing brand')
+
+  const appJs = await fetch(BASE + '/app.js')
+  assert(appJs.status === 200, 'GET /app.js returned ' + appJs.status)
+  const baseCss = await fetch(BASE + '/css/base.css')
+  assert(baseCss.status === 200, 'GET /css/base.css returned ' + baseCss.status)
 
   const examplesResponse = await fetch(BASE + '/api/examples')
   const examples = await examplesResponse.json()
@@ -108,13 +114,20 @@ async function verifyHttp() {
   assert(state.contract && state.contract.apiVersion, 'contract not loaded')
   assert(Array.isArray(state.contract.endpoints) && state.contract.endpoints.length === 4,
     'expected 4 contract endpoints')
+
+  const overview = await fetch(BASE + '/api/overview')
+  assert(overview.ok, 'GET /api/overview failed')
+  const settings = await fetch(BASE + '/api/settings')
+  assert(settings.ok, 'GET /api/settings failed')
+  const tokens = await fetch(BASE + '/api/tokens')
+  assert(tokens.ok, 'GET /api/tokens failed')
 }
 
 async function main() {
   console.log('[self-test] platform=' + process.platform + ' node=' + process.version)
   console.log('[self-test] contract=' + CONTRACT_DIR)
 
-  child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
+  child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(ROOT, 'server.js')], {
     cwd: ROOT,
     env: env,
     stdio: ['ignore', 'pipe', 'pipe'],

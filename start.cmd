@@ -19,8 +19,21 @@ if errorlevel 1 (
 if errorlevel 1 (
   echo.
   echo Node.js was not found.
-  echo Install Node.js 18+ or make sure "node" is in PATH.
+  echo Install Node.js 22.13+ ^(24 LTS recommended^) or make sure "node" is in PATH.
   >>"%START_LOG%" echo [%date% %time%] ERROR node not found
+  echo.
+  pause
+  exit /b 1
+)
+
+"%NODE_CMD%" -e "const v=process.versions.node.split('.').map(Number); process.exit(v[0]>22||(v[0]===22&&v[1]>=13)?0:1)"
+if errorlevel 1 (
+  echo.
+  echo Node.js 22.13 or newer is required for the built-in SQLite driver.
+  echo Current version:
+  "%NODE_CMD%" -v
+  echo Install Node.js 24 LTS from https://nodejs.org/ and try again.
+  >>"%START_LOG%" echo [%date% %time%] ERROR node version too old
   echo.
   pause
   exit /b 1
@@ -29,7 +42,7 @@ if errorlevel 1 (
 echo Starting Meteor Report Workbench...
 echo Directory: %APP_DIR%
 echo.
-"%NODE_CMD%" "%APP_DIR%server.js"
+"%NODE_CMD%" --disable-warning=ExperimentalWarning "%APP_DIR%server.js"
 set "EXITCODE=%ERRORLEVEL%"
 echo.
 echo Server stopped with exit code %EXITCODE%.

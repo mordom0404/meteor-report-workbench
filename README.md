@@ -1,110 +1,55 @@
-# 流星上报工作台 · Meteor Report Workbench
+# 流星观测台 · Meteor Console
 
-[![ci](https://github.com/mordom0404/meteor-report-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/mordom0404/meteor-report-workbench/actions/workflows/ci.yml)
+[![ci](https://github.com/mordom0404/meteor-report-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/mordom0404/meteor-report-workbench)
 
-本地接收、检查、回放 Meteor Master AI（MMA）上报事件的测试工作台。
-用来联调 MMA「流星上报 → 自定义平台」，也可以在不启动 MMA 的情况下
-手工发事件、看预览图 / 轨迹图 / 视频、跑契约自检。
+把一台服务器变成可自部署的流星观测控制台：接收 Meteor Master AI（MMA）上报的
+流星事件、预览图、轨迹图与视频，可靠落库，按夜/站点/相机/类别/流星雨/上报者回看，
+并能把 Token 分发给自己的私域用户。
 
-> **状态：v0.1.0 测试工作台，不是生产服务。**
-> 未来可能扩展为「用户可以自建的上报事件服务器」，增加用户、事件管理等功能；
-> 当前版本刻意不包含账号体系、权限、数据库服务，只做单机测试。
+> 状态：v0.2，可部署的单实例控制台。默认 SQLite + 本地媒体，零外部依赖；
+> 可选 MySQL。没有终端用户账号体系——私域用户只拿 Token 在 MMA 里上报，不登录网页。
+> 控制台本身由部署者的单管理员口令保护。
 
 ## 功能
 
-- 实现 report API 的 4 个端点：`health` / `ping` / `events` / `media`
-- 幂等（`Idempotency-Key`）、`event_id + revision` 修订、stale 处理
-- `preview` / `track_image` / `video` 三种媒体，原始字节流式落盘并校验 sha256
-- 状态页：统计、契约清单、事件列表 / 详情、预览图、请求日志
-- 一键测试连接、发送样例事件、运行官方 conformance、清空数据
-- 契约热重载：直接读 MMA 的 `docs/report-api`，也内置一份 `contract/` 快照
-- 零 npm 运行时依赖，Windows / macOS / Linux 通用
+- **上报 API**：`health` / `ping` / `events` / `media`，幂等、修订、stale、未知字段、SHA256 校验。
+- **数据库存储**：SQLite（内置，单文件）或 MySQL 8（自建 / 云数据库）。
+- **数据回看**：事件列表筛选/搜索/游标分页、详情、原始 payload、修订历史、媒体播放、请求日志。
+- **统计**：按观测夜、站点、类别、流星雨、上报来源、媒体类型汇总；点击条形进入对应事件。
+- **Token 分发**：控制台创建/吊销多个 Token，事件可追溯到 Token；可选站点范围。
+- **管理员口令**：scrypt 哈希 + HttpOnly 会话 Cookie；非 loopback 监听时强制。
+- **数据生命周期**：事件元数据、图片、视频分开保留；收藏豁免清理；回收站；媒体配额告警。
+- **导出**：CSV / JSONL / 单事件 ZIP（payload + 三个媒体）。
+- **备份与体检**：SQLite 在线快照、`doctor` 检查缺失/孤儿媒体。
+- **迁移**：首次启动自动导入 v0.1 的 `data/state.json`，保留原文件可回滚。
+- **零构建 UI**：原生 HTML/CSS/ES Module，CSP 同源，无前端构建步骤。
 
 ## 环境要求
 
-- **Node.js 18+**（推荐 20/22 LTS）
-- 无需 `npm install`（没有依赖；`package.json` 只用于脚本）
-- 默认只监听 `127.0.0.1:8787`
+- **Node.js 22.13+**，推荐 **24 LTS**（内置 `node:sqlite`）。
+- 默认不需要 `npm install`；只有使用 MySQL 时需要 `npm install mysql2`（`package.json` 已列为 optional dependency）。
+- 默认只监听 `127.0.0.1:8787`；局域网/公网访问请阅读「安全边界」。
+- 数据库：SQLite 单文件；或 MySQL 8.0+（含 MariaDB 兼容服务）。
 
 ## 快速开始
 
 ```bash
 git clone https://github.com/mordom0404/meteor-report-workbench.git
 cd meteor-report-workbench
-```
-
-### Windows
-
-```bat
-cd /d C:\path\to\meteor-report-workbench
-start.cmd
-```
-
-也可以直接 `npm start`。停止：在窗口按 `Ctrl+C`，或双击 `stop.cmd`。
-
-### macOS / Linux
-
-```bash
-cd /path/to/meteor-report-workbench
 npm start
-# 或者
-bash start.sh
-# macOS 也可以双击 start.command
 ```
 
-停止：`Ctrl+C`，或另开一个终端执行 `bash stop.sh`；macOS 也可以双击
-`stop.command`。（`start.sh` / `stop.sh` 首次使用可 `chmod +x start.sh stop.sh`。）
+Windows 双击 `start.cmd`，macOS/Linux 用 `bash start.sh`（macOS 也可双击 `start.command`）。
+启动后打开 `http://127.0.0.1:8787/`。
 
-启动后打开：
+首次启动：
 
-```
-http://127.0.0.1:8787/
-```
+- 默认 loopback 且未设置口令时，控制台不需要登录（方便本地测试）。
+- 监听 `0.0.0.0` 或设置 `MMA_ADMIN_PASSWORD` 后，控制台需要管理员口令。
+  没有设置时会生成一次随机口令并打印在启动日志里，请立即保存。
+- `config.json` 的 `token` 是初始上报 Token；可在「渠道」页创建更多 Token。
 
-默认端口 `8787`、Token `test-token`，都在 `config.json` 里改。
-
-> Windows 双击 `start.cmd` 如果窗口一闪而过，先看 `logs/start-cmd.log`；
-> 脚本会把启动时间、node 检测和退出码写进去。端口被占用时窗口会停住并显示原因。
-
-### Linux 服务器部署（systemd）
-
-仓库带了 [`deploy/meteor-report-workbench.service`](deploy/meteor-report-workbench.service)
-和 [`deploy/meteor-report-workbench.env.example`](deploy/meteor-report-workbench.env.example)：
-
-```bash
-# 1. 建系统用户和目录（Node 18+ 先装好）
-sudo useradd --system --home /opt/meteor-report-workbench --shell /usr/sbin/nologin meteor
-sudo mkdir -p /opt/meteor-report-workbench
-sudo cp -a . /opt/meteor-report-workbench
-sudo chown -R meteor:meteor /opt/meteor-report-workbench
-
-# 2. 配置（Token / 监听地址）
-sudo cp /opt/meteor-report-workbench/deploy/meteor-report-workbench.env.example \
-        /etc/meteor-report-workbench.env
-sudo editor /etc/meteor-report-workbench.env
-
-# 3. 安装服务
-sudo cp /opt/meteor-report-workbench/deploy/meteor-report-workbench.service \
-        /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now meteor-report-workbench
-
-# 4. 检查
-systemctl status meteor-report-workbench
-curl http://127.0.0.1:8787/v1/health
-journalctl -u meteor-report-workbench -f
-```
-
-说明：
-
-- systemd 会创建 `/var/lib/meteor-report-workbench` 作为数据目录；升级时保留它。
-- unit 里的 `ExecStart=/usr/bin/node` 按实际 Node 路径修改（nvm / fnm 安装的路径不同）。
-- 默认仍然只监听 `127.0.0.1`。要在局域网访问，把 env 里的
-  `MMA_TEST_HOST` 改成 `0.0.0.0`，并用防火墙限制来源；状态页没有登录、会显示 Token。
-- 这个服务没有 TLS / 账号体系。对公网请放在带 TLS 和认证的反向代理后面，
-  或者只把它当作测试台，不要直接暴露。
-- `npm test` 在 Ubuntu CI runner 上也会跑；`stop.sh` 优先用 `lsof`，
-  Linux 没有 `lsof` 时回退到 `ss` / `fuser`。
+停止：`Ctrl+C`，或 `stop.cmd` / `bash stop.sh`。
 
 ## 在 MMA 里配置
 
@@ -112,197 +57,258 @@ journalctl -u meteor-report-workbench -f
 
 | 字段 | 值 |
 | --- | --- |
-| Base URL | `http://127.0.0.1:8787` |
-| Token | `test-token`（`config.json` 的 `token`） |
-| 站点 ID | 任意，例如 `DEMO-STATION-01` |
-| 相机 ID | 任意，例如 `DEMO-CAM-01` |
-| 经度 / 纬度 | 可留空（MMA 会回退到工程标定里的地点） |
+| Base URL | `http://服务器地址:8787`（不要带尾部斜杠） |
+| Token | 控制台「渠道」页创建，或 `config.json` 的 `token` |
+| 站点 ID / 相机 ID | 运营商自己的编号 |
+| 经度 / 纬度 | 可留空（MMA 回退到工程标定） |
 
-点「测试连接」：先 `GET /v1/health`（不需要 Token），再 `POST /v1/ping`
-（校验 Token）。状态页「接入信息」里也可以自测。
-
-> Base URL 不要带尾部斜杠；写成 `http://127.0.0.1:8787/v1` 也能用，MMA 会去重。
-> 局域网另一台机器要连时，把 `config.json` 的 `host` 改成 `0.0.0.0`，
-> Base URL 换成这台机器的内网 IP。注意状态页没有登录，会暴露 Token。
+点「测试连接」：先 `GET /v1/health`（不需要 Token），再 `POST /v1/ping`（校验 Token）。
 
 ## 端点
 
+### 上报 API（`/v1`）
+
 | 方法 | 路径 | 鉴权 | 说明 |
 | --- | --- | --- | --- |
-| `GET` | `/v1/health` | 否 | 存活检查，返回 `api_version`、`max_media_mb`、`supported_schemas` |
-| `POST` | `/v1/ping` | 是 | 校验 Token，返回平台能力 |
-| `POST` | `/v1/events` | 是 | 创建 / 按 `event_id + revision` 更新事件 |
-| `PUT` | `/v1/events/{event_id}/media/{kind}` | 是 | 原始字节流上传媒体；`kind` 为 `preview` / `track_image` / `video` |
+| `GET` | `/v1/health` | 否 | 存活检查、`api_version`、`max_media_mb`、schema |
+| `POST` | `/v1/ping` | Token | 校验 Token，返回平台能力与 Token 标签 |
+| `POST` | `/v1/events` | Token | 创建 / 按 `event_id + revision` 更新事件 |
+| `PUT` | `/v1/events/{event_id}/media/{kind}` | Token | 原始字节流上传；`kind` 为 `preview` / `track_image` / `video` |
 
-事件与媒体语义按 `docs/report-api` 的 README 第 6 / 7 节：
+语义与官方契约一致：`Idempotency-Key` 必填；同 key 同 body → `200 duplicate:true`；
+同 key 不同 body → `409`；低 revision → `200 stale:true`；媒体流式落盘并校验 SHA256。
 
-- `Idempotency-Key` 必填；同 key + 同 body → `200 duplicate:true`；
-  同 key + 不同 body → `409 IDEMPOTENCY_CONFLICT`。
-- 同 `event_id` 更低 `revision` → `200 stale:true`，不覆盖。
-- 同 `event_id` 相同 `revision`：body 相同视为重复；不同则保留旧内容。
-- 更高 `revision` → 更新（`200`）；新事件 → `201`。
-- 未知字段忽略，但会写进响应 `unknown_fields` 并在状态页标出。
-- 媒体流式写盘、算 sha256；`X-Content-SHA256` 不一致返回 `400 SHA256_MISMATCH`；
-  超过 `maxMediaMb` 返回 `413`，不会留下半截文件。
-- 只做字节落盘，不校验 MP4 / PNG 容器是否真的可播放。
+### 控制台 API（`/api`）
 
-## 契约来源与同步
+需要管理员会话（loopback 且未设置口令时除外）。主要接口：
 
-服务不硬编码字段、枚举和版本，运行时读取契约：
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/api/overview` | 总览：本夜/上一夜、小时分布、最近事件、存储、告警 |
+| `GET` | `/api/events` | 列表：`night`/`station`/`camera`/`class`/`shower`/`token`/`q`/`test`/`media`/`issue`/`deleted`/`cursor`/`limit` |
+| `GET` | `/api/events/{id}` | 详情：summary、payload、media、history、note |
+| `PATCH` | `/api/events/{id}` | `{ pinned, note }` |
+| `GET` | `/api/events/{id}/revisions/{rev}` | 指定修订的 payload（v0.1 旧数据可能不可用） |
+| `GET` | `/api/facets` | 筛选下拉：夜/站点/相机/类别/流星雨/Token |
+| `GET` | `/api/stats` | `groupBy=night|station|class|shower|token|media` |
+| `GET` | `/api/export/events?format=csv|jsonl` | 按筛选流式导出 |
+| `GET` | `/api/export/events/{id}.zip` | 单事件 ZIP |
+| `GET/POST` | `/api/tokens` | 列出 / 创建 Token（明文只返回一次） |
+| `PATCH` | `/api/tokens/{id}` | 改标签 / 站点范围 |
+| `POST` | `/api/tokens/{id}/revoke` | 吊销 |
+| `POST` | `/api/events/delete` | 软删除（回收站） |
+| `POST` | `/api/events/restore` | 恢复 |
+| `POST` | `/api/events/purge` | 彻底删除（仅回收站内） |
+| `GET` | `/api/logs` | 请求日志（可按 `level=error`、`eventId`、`tokenId`） |
+| `GET/PUT` | `/api/settings` | 保留策略、媒体配额 |
+| `POST` | `/api/maintenance/cleanup` | 立即清理（`{dryRun:true}` 预览） |
+| `POST` | `/api/maintenance/backup` | SQLite 在线备份 |
+| `GET` | `/api/maintenance/backups` | 备份列表 |
+| `GET` | `/api/maintenance/backups/{name}` | 下载备份 |
+| `GET/POST/DELETE` | `/api/session` | 会话状态 / 登录 / 退出 |
+| `PUT` | `/api/session/password` | 修改管理员口令 |
+| `GET` | `/api/system` | 版本、数据库、媒体、契约、保留策略 |
+| `GET` | `/api/state` | 兼容旧脚本的摘要（最近 200 条） |
 
-1. **live 契约**：默认读 `../meteormaster/docs/report-api`（`config.json` → `contract.dir`），
-   监听 `openapi.yaml` + `event.schema.json`，保存后约 1 秒自动重载。
-2. **内置快照**：如果 live 目录不存在，自动使用本项目的 `contract/`；
-   状态页会标「内置快照」，主目录恢复后下一次 reload 自动切回 live。
-3. **独立运行**：没有 MMA 源码仓库也能跑。`contract/` 包含
-   `openapi.yaml`、`event.schema.json`、`examples/`、`conformance/run.js`。
-4. **手动指定**：
-   ```bash
-   MMA_REPORT_API_DIR=/path/to/meteormaster/docs/report-api npm start
-   ```
-   Windows PowerShell：
-   ```powershell
-   $env:MMA_REPORT_API_DIR='U:\DNG\meteormaster\docs\report-api'; npm start
-   ```
-5. **更新内置快照**（维护时）：
-   ```bash
-   npm run sync-contract
-   ```
-   从 live 目录复制 `openapi.yaml` / `event.schema.json` / `examples/` / `conformance/` 到 `contract/`。
+完整 SQLite 数据模型、API 设计、UI 结构与分期见
+[`docs/design/storage-and-console.md`](docs/design/storage-and-console.md)。
 
-校验规则来自 `event.schema.json`：改 `required` / `enum` / `minimum` / `maxLength` / `$defs`
-都是零代码生效。`openapi.yaml` 的 `info.version`、`paths`、`x-mma-media.current`
-决定 `health` / `ping` 能力和状态页端点清单。契约不一致、或 schema 用了校验器
-还不支持的关键字时，状态页会给出警告。
+## 数据库
 
-> 如果改了 `openapi.yaml` 里的 schema 部分，记得在 MMA 仓库跑
-> `node docs/report-api/tools/build-schema.js` 重新生成 `event.schema.json`；
-> 本服务不替 MMA 生成契约。
+### 默认：SQLite
 
-### 只有新增端点需要改代码
+- 文件：`data/meteor.db`（WAL 模式）。
+- 零安装、单文件；备份复制 DB + `data/media`，或用「系统 → 立即备份」。
+- 单实例写入；低 QPS 的上报服务足够。
 
-字段 / 枚举 / 范围变化都是零代码。新增端点时，状态页会标「契约新增，未实现」，
-在 `server.js` 的 `IMPLEMENTED_ENDPOINTS` 加一行并补路由即可。
-
-## 验证
+### 可选：MySQL 8
 
 ```bash
-npm test              # 自包含：临时启动服务 + 内置契约 + 官方 conformance + smoke
-npm run conformance   # 对已运行的服务跑官方 conformance（13 项）
-npm run smoke         # 本地行为自检（幂等冲突 / stale / 未知字段 / SHA / 媒体读回）
-npm run deliver-check # 可选：用本机 MMA 仓库的 deliver.js 走三媒体真实投递
+npm install            # 安装 optional 的 mysql2
+MMA_DB_DRIVER=mysql \
+MMA_DB_URL='mysql://user:password@host:3306/meteor' \
+npm start
 ```
 
-`npm test` 不依赖 `8787` 上已有的服务，也不需要 MMA 源码仓库，Windows / macOS /
-Linux 都能直接跑。CI（`.github/workflows/ci.yml`）会在三种系统和 Node 18/20/22
-上执行它。
-
-其余三个脚本都接受 `--base` / token 位置参数，例如：
-
-```bash
-npm run smoke -- http://127.0.0.1:8788 test-token
-```
-
-`deliver-check` 需要本机有 MMA 源码仓库；找不到时会打印提示并跳过（退出码 0），
-不影响独立使用。
-
-## 数据与日志
-
-- `data/state.json`：事件、修订历史、幂等键（保留 7 天）
-- `data/media/<event_id hash>/<kind>.<ext>`：媒体原始字节
-- `logs/`：`start.cmd` 启动日志、后台运行日志（不入库）
-- 状态页「清空数据」删除事件 / 媒体 / 幂等键
-- 重启不丢事件；`/api/state` 只返回摘要，点开行才取完整 payload
-
-## 配置
-
-`config.json`：
+也可以在 `config.json` 里配置：
 
 ```json
 {
-  "host": "127.0.0.1",
-  "port": 8787,
-  "token": "test-token",
-  "maxMediaMb": 200,
-  "jsonLimitKb": 2048,
-  "mediaReject": { "preview": 0, "track_image": 0, "video": 0 },
-  "dataDir": "./data",
-  "contract": {
-    "dir": "../meteormaster/docs/report-api",
-    "watch": true
+  "database": {
+    "driver": "mysql",
+    "mysql": {
+      "url": "mysql://user:password@host:3306/meteor",
+      "ssl": true,
+      "poolSize": 5
+    }
   }
 }
 ```
 
-| 环境变量 | 覆盖 |
+- 第一次启动自动建表；已用 `GET_LOCK` 避免多实例同时迁移。
+- 只把**元数据**放 MySQL；媒体仍在 `data/media`。多实例部署需要共享媒体（NFS / 对象存储），v0.2 只保证单实例。
+- 不内置 MySQL 服务；需要「一条命令带 MySQL」时用 `docker-compose.mysql.yml`。
+- 备份用 `mysqldump --single-transaction` 或云数据库快照；应用内备份接口对 MySQL 返回 501。
+
+### 从 v0.1 迁移
+
+首次启动时如果 `data/meteor.db` 不存在、`data/state.json` 存在，会自动导入事件、修订、
+媒体元数据与幂等键，并把原文件改名为 `state.json.imported-<时间戳>`。
+导入在事务里完成；失败时原文件不动、服务拒绝启动。设置 `MMA_SKIP_IMPORT=1` 可跳过。
+
+回滚：停服 → 删除 `meteor.db` → 把 `state.json.imported-*` 改回 `state.json` → 用旧版本启动。
+
+## 数据生命周期
+
+默认策略（可在「系统 → 保留与配额」修改）：
+
+| 数据 | 默认 |
 | --- | --- |
-| `PORT` / `MMA_TEST_PORT` | 端口 |
-| `MMA_TEST_HOST` | 监听地址（`127.0.0.1` / `0.0.0.0`） |
-| `MMA_REPORT_TOKEN` | Token |
-| `MAX_MEDIA_MB` | 单文件媒体上限 |
-| `MMA_REPORT_API_DIR` | live 契约目录 |
-| `MMA_TEST_DATA_DIR` | 数据目录 |
-| `MMA_TEST_CONFIG` | 换一份 config 文件 |
-| `REJECT_VIDEO_STATUS` / `REJECT_TRACK_STATUS` / `REJECT_PREVIEW_STATUS` | 强制对应媒体 PUT 返回 4xx/5xx（失败路径冒烟） |
+| 事件元数据 | 永久 |
+| 预览图 / 轨迹图 | 365 天 |
+| 视频 | 90 天 |
+| 回收站 | 7 天 |
+| 请求日志 | 30 天 |
+| 幂等键 | 7 天 |
+| 媒体配额 | 500 GB（仅告警） |
 
-相对路径都相对本工具目录解析。
+- 收藏（`pinned`）的事件豁免自动清理。
+- 媒体过期只删文件与媒体行，事件元数据保留，详情显示「已按保留策略清理」。
+- 清理任务每天 04:00 跑一次；「预览清理」可先看影响。
+- 配额达到 80% 时总览告警，默认**不自动删数据**。
 
-## 失败路径手动冒烟
+## 备份与体检
 
-与官方 reference-server 的开关对齐（默认全关，只影响当前进程）：
-
-```powershell
-$env:REJECT_VIDEO_STATUS='413'; npm start   # 视频永久失败
-$env:REJECT_VIDEO_STATUS='503'; npm start   # 视频可重试失败
-$env:REJECT_TRACK_STATUS='415'; npm start   # 轨迹图失败，事件仍提交
+```bash
+npm run backup                 # SQLite VACUUM INTO + manifest
+npm run doctor                 # 检查 DB、缺失媒体、孤儿文件
+npm run doctor -- --fix        # 清理缺失行与孤儿文件（谨慎）
 ```
 
-状态页会在「接入信息」里标出当前强制拒绝的媒体。
+备份文件在 `data/backups/`；恢复时停服、放回 `meteor.db` 与 `data/media` 再启动。
+MySQL 用户请用 `mysqldump`，并确保媒体目录一起备份。
 
-## 排错
+## Docker
 
-| 现象 | 处理 |
+```bash
+docker compose up -d                                   # SQLite，数据在 ./data
+docker compose -f docker-compose.mysql.yml up -d       # app + MySQL 8.4
+```
+
+设置环境变量 `MMA_REPORT_TOKEN`、`MMA_ADMIN_PASSWORD`、`MYSQL_PASSWORD` 后再启动。
+Docker 镜像默认监听 `0.0.0.0`，因此没有管理员口令时会生成并打印一次。
+
+## 配置
+
+`config.json` 主要字段：
+
+| 字段 | 说明 |
 | --- | --- |
-| Windows 双击后窗口闪退 | 看 `logs/start-cmd.log`；确认 Node 18+ 已安装，或端口没被占用 |
-| `401 UNAUTHORIZED` | MMA 的 Token 与 `config.json` 的 `token` 不一致 |
-| MMA 提示必须 HTTPS | MMA 只对 loopback / RFC1918 / `.local` 放行 `http://`；`127.0.0.1` 可以 |
-| `409 IDEMPOTENCY_CONFLICT` | 同 key 发了不同 body，是契约要求的行为 |
-| `400 INVALID_EVENT` | 看响应 `error.details[].path`，状态页也会显示 |
-| `413 PAYLOAD_TOO_LARGE` | 事件 JSON 超过 `jsonLimitKb`，或媒体超过 `maxMediaMb` |
-| 契约显示「内置快照」 | live 目录不存在；检查 `contract.dir` / `MMA_REPORT_API_DIR` |
-| 端口被占用 | `stop.cmd` / `bash stop.sh`，或改 `config.json` 的 `port` |
+| `host` / `port` | 监听地址与端口 |
+| `token` | 初始上报 Token |
+| `maxMediaMb` / `jsonLimitKb` | 媒体 / JSON 上限 |
+| `database.driver` | `sqlite` / `mysql` |
+| `database.sqlite.file` | SQLite 文件 |
+| `database.mysql.url` | MySQL 连接串 |
+| `storage.mediaDir` | 媒体目录 |
+| `storage.quotaGb` | 媒体配额 |
+| `retention.*` | 保留天数 |
+| `timezone` / `nightStartHour` | 观测夜归属 |
+| `admin.enabled` / `admin.sessionDays` | 控制台口令 |
+
+环境变量覆盖：
+
+| 变量 | 说明 |
+| --- | --- |
+| `PORT` / `MMA_TEST_HOST` | 端口 / 监听地址 |
+| `MMA_REPORT_TOKEN` | 初始 Token |
+| `MMA_DB_DRIVER` | `sqlite` / `mysql` |
+| `MMA_DB_URL` | MySQL 连接串 |
+| `MMA_DB_SSL` / `MMA_DB_CA` | MySQL TLS |
+| `MMA_SQLITE_FILE` / `MMA_MEDIA_DIR` | 路径 |
+| `MMA_ADMIN_PASSWORD` | 管理员口令（优先于页面修改） |
+| `MMA_STORAGE_QUOTA_GB` | 配额 |
+| `MMA_RETENTION_*_DAYS` | 保留天数 |
+| `MMA_TIMEZONE` / `MMA_NIGHT_START_HOUR` | 观测夜 |
+| `MMA_TEST_DATA_DIR` | 数据目录 |
+| `MMA_TEST_CONFIG` | 换一份 config |
+| `MMA_REPORT_API_DIR` | live 契约目录 |
+| `MMA_SKIP_IMPORT=1` | 跳过 v0.1 导入 |
+
+相对路径都相对项目目录。
+
+## 部署
+
+### Linux systemd
+
+仓库带 `deploy/meteor-report-workbench.service` 和 env 示例：
+
+```bash
+sudo useradd --system --home /opt/meteor-report-workbench --shell /usr/sbin/nologin meteor
+sudo cp -a . /opt/meteor-report-workbench
+sudo chown -R meteor:meteor /opt/meteor-report-workbench
+sudo cp /opt/meteor-report-workbench/deploy/meteor-report-workbench.env.example /etc/meteor-report-workbench.env
+sudo editor /etc/meteor-report-workbench.env
+sudo cp /opt/meteor-report-workbench/deploy/meteor-report-workbench.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now meteor-report-workbench
+```
+
+数据在 `/var/lib/meteor-report-workbench`；升级时保留。unit 的 `ExecStart` 按实际 Node 路径调整。
+
+### 反向代理 / TLS
+
+应用本身只跑 HTTP；公网请放在 Caddy / Nginx 后面，并至少启用：
+
+- TLS（Caddy 自动证书）。
+- 管理员口令（应用内）或代理层 Basic Auth / Cloudflare Access / Tailscale。
+- 限制请求体大小与上传速率。
 
 ## 安全边界
 
-- 这是联调工具：单进程、内存索引 + JSON 落盘、无 TLS、无登录、无多租户。
-- 默认只监听 `127.0.0.1`。改成 `0.0.0.0` 后同一局域网都能打开状态页（含 Token），
-  只适合受信任的内网；不要把端口映射到公网。
-- 状态页的调试接口只接受同源请求，并校验 Host，降低 CSRF / DNS rebinding 风险。
+- 控制台能看 Token 前缀、改设置、删数据，必须有管理员口令；非 loopback 监听时强制。
+- 私域用户只拿 Token 调 `/v1/*`，不登录网页，也看不到控制台。
+- 默认 loopback；改成 `0.0.0.0` 前先设置 `MMA_ADMIN_PASSWORD`。
+- Token 只存 sha256；明文只在创建时显示一次。
+- 没有多租户隔离：所有 Token 上报的数据属于同一个部署者；控制台可按 Token 筛选。
+- 媒体读取需要控制台会话（`<img>` / `<video>` 自动带 Cookie）。
+- `admin.enabled=false` 会关闭控制台口令——只应在受信任的本机环境使用。
+
+## 验证
+
+```bash
+npm test              # 临时 SQLite 服务 + 官方 conformance + 扩展 smoke + UI 静态检查
+npm run conformance   # 对已运行服务跑官方 13 项
+npm run smoke         # 本地行为 + 控制台 API + 导出 + Token 生命周期
+```
+
+`npm test` 不依赖 8787 上已有的服务，也不需要 MMA 源码仓库。
+MySQL 验证方式：设置 `MMA_DB_DRIVER=mysql`、`MMA_DB_URL=...` 启动后，对同地址跑
+`npm run conformance` 与 `npm run smoke`。
+
+CI（`.github/workflows/ci.yml`）在 Windows / macOS / Linux、Node 22/24 上执行 `npm test`。
 
 ## 目录结构
 
 ```
-server.js               HTTP 服务（/v1 + /api + 静态页）
-lib/config.js           配置与契约目录解析
-lib/contract.js         读取 openapi / schema，热重载
-lib/schema-validator.js 由 event.schema.json 驱动的校验器
-lib/store.js            事件 / 幂等键 / 媒体落盘
-public/                 状态页（原生 HTML/CSS/JS）
-scripts/                conformance / smoke / deliver-check / sync-contract
-contract/               内置契约快照（独立运行用）
-start.cmd / stop.cmd    Windows 启动 / 停止
-start.sh / stop.sh      macOS / Linux 启动 / 停止
-start.command / stop.command  macOS Finder 双击入口
-deploy/                 Linux systemd unit 和 env 示例
+server.js                   HTTP 服务（/v1 + /api + 静态控制台）
+lib/db/                     SQLite / MySQL 适配器与 schema
+lib/repo/                   事件、Token、幂等、设置、请求日志
+lib/auth.js                 管理员口令与会话
+lib/retention.js            保留策略 / 清理
+lib/import-v01.js           v0.1 state.json 导入
+public/                     控制台（原生 ES Module）
+scripts/                    conformance / smoke / backup / doctor
+contract/                   内置契约快照
+deploy/                     systemd + env 示例
+docs/design/                数据平台与 UI 设计文档
 ```
 
 ## 路线图
 
-当前只做测试工作台，以下**尚未实现**：
-
-- 用户 / 账号 / 权限
-- 多租户事件管理、查询与导出
-- 生产级存储、备份、TLS 与反向代理配置
+- 对象存储（S3 / R2 / MinIO）媒体后端。
+- PostgreSQL 驱动。
+- 多实例 / 共享媒体。
+- 用户账号与只读分享（当前刻意不做）。
 
 ## 作者
 

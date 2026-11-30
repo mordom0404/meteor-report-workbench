@@ -1,15 +1,30 @@
 # Security policy
 
-Meteor Report Workbench is a local testing tool, not a production server.
+Meteor Console is a self-hosted single-instance console. It is not a hardened
+multi-tenant SaaS; read the boundaries below before exposing it.
 
 ## Defaults
 
-- It listens on `127.0.0.1` by default.
-- The HTTP API is protected by a bearer token (`config.json` → `token`).
-- The status page and debug API (`/api/*`, `/media/*`) have no login. They are
-  loopback-only by default and are protected by a Host check.
-- There is no TLS. If you change `host` to `0.0.0.0`, everyone on that LAN can
-  open the status page and read the token. Do not expose it to the internet.
+- Listens on `127.0.0.1` by default.
+- `/v1/*` is protected by per-client bearer tokens; only SHA-256 hashes are stored.
+- The console (`/api/*`, `/media/*`, `/`) is protected by a single administrator
+  password. When the listener is not loopback, a password is required; if none is
+  configured, a random one is generated and printed once on startup.
+- Sessions use an HMAC-signed, HttpOnly, SameSite=Strict cookie. Set
+  `MMA_COOKIE_SECURE=1` when the console is served over HTTPS (or use the
+  `X-Forwarded-Proto` header from a trusted reverse proxy).
+- Media reads require the console session.
+- There is no TLS in the app. Put it behind Caddy / Nginx with TLS for any
+  non-loopback deployment.
+- There are no end-user accounts, roles, or per-user isolation. Every token
+  reports into the same deployment; the console can filter by token.
+
+## Do not
+
+- Do not expose the console directly to the public internet.
+- Do not share one token between unrelated people; issue one per user/site.
+- Do not rely on the default `test-token`; change it before distributing tokens.
+- Do not commit `.env`, `data/`, tokens, or database dumps.
 
 ## Reporting a vulnerability
 

@@ -1,0 +1,42 @@
+# Optional MySQL profile: `docker compose -f docker-compose.mysql.yml up -d`
+# Media still lives in the app's ./data volume; metadata goes to MySQL.
+services:
+  mysql:
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-change-me}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-meteor}
+      MYSQL_USER: ${MYSQL_USER:-meteor}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-meteor-change-me}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_ROOT_PASSWORD:-root-change-me}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: meteor-report-workbench:latest
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./data:/data
+    environment:
+      MMA_REPORT_TOKEN: ${MMA_REPORT_TOKEN:-change-me}
+      MMA_ADMIN_PASSWORD: ${MMA_ADMIN_PASSWORD:-}
+      MMA_DB_DRIVER: mysql
+      MMA_DB_URL: mysql://${MYSQL_USER:-meteor}:${MYSQL_PASSWORD:-meteor-change-me}@mysql:3306/${MYSQL_DATABASE:-meteor}
+      TZ: ${TZ:-Asia/Shanghai}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql-data:

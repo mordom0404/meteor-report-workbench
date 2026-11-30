@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    image: meteor-report-workbench:latest
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./data:/data
+    environment:
+      MMA_REPORT_TOKEN: ${MMA_REPORT_TOKEN:-change-me}
+      MMA_ADMIN_PASSWORD: ${MMA_ADMIN_PASSWORD:-}
+      TZ: ${TZ:-Asia/Shanghai}
+    restart: unless-stopped

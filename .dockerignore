@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+data
+logs
+backups
+*.log
+.env
+start.cmd
+start.sh
+stop.cmd
+stop.sh
+docs
+README.md

@@ -10,6 +10,35 @@
     "video": 0
   },
   "dataDir": "./data",
+  "database": {
+    "driver": "sqlite",
+    "sqlite": {
+      "file": "./data/meteor.db"
+    },
+    "mysql": {
+      "url": "",
+      "ssl": false,
+      "poolSize": 5
+    }
+  },
+  "storage": {
+    "driver": "local",
+    "mediaDir": "./data/media",
+    "quotaGb": 500
+  },
+  "retention": {
+    "eventDays": 0,
+    "imageDays": 365,
+    "videoDays": 90,
+    "trashDays": 7,
+    "requestLogDays": 30
+  },
+  "timezone": "Asia/Shanghai",
+  "nightStartHour": 12,
+  "admin": {
+    "enabled": true,
+    "sessionDays": 7
+  },
   "contract": {
     "dir": "../meteormaster/docs/report-api",
     "watch": true
