@@ -28,6 +28,8 @@
 - Display name is now **Meteor Master Observatory / Meteor Master 流星观测台**.
   The repository slug remains `meteor-report-workbench`; the English product noun is
   no longer "Console", to avoid implying control over MMA.
+- Documented the client requirement: **Meteor Master AI 6.0+**; MMA 5.x is not
+  supported by the console reporting path.
 
 ### Compatibility
 

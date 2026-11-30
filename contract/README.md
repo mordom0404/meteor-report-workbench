@@ -4,6 +4,10 @@ This directory is a self-contained snapshot of the Meteor Master AI report API
 contract. It lets Meteor Master Observatory run on a machine that does not have
 the Meteor Master AI source tree.
 
+> The console integration requires **Meteor Master AI 6.0+**. The bundled contract
+> is used for local conformance/smoke tests; MMA 5.x is not supported by the console
+> reporting path.
+
 Contents:
 
 - `openapi.yaml` — endpoints, capabilities and metadata

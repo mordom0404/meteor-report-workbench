@@ -10,6 +10,8 @@ Meteor Master AI（MMA）上报的流星事件、预览图、轨迹图与视频�
 > 可选 MySQL；可选 S3 兼容 / 阿里云 OSS / 腾讯云 COS 对象存储，媒体本地优先落盘、
 > 后台异步同步。没有终端用户账号体系——私域用户只拿 Token 在 MMA 里上报，不登录网页。
 > 控制台本身由部署者的单管理员口令保护。
+>
+> **MMA 版本要求：Meteor Master AI 6.0+。** 5.x 及更早版本不支持本控制台的上报链路。
 
 ## 功能
 
@@ -28,6 +30,7 @@ Meteor Master AI（MMA）上报的流星事件、预览图、轨迹图与视频�
 
 ## 环境要求
 
+- **Meteor Master AI 6.0+**（MMA 客户端）；5.x 及更早版本不支持控制台接入。
 - **Node.js 22.13+**，推荐 **24 LTS**（内置 `node:sqlite`）。
 - 默认不需要 `npm install`；使用 MySQL 时需要 `npm install mysql2`，使用对象存储时需要
   `npm install`（AWS SDK / `ali-oss` / `cos-nodejs-sdk-v5` 已列为 optional dependency）。
@@ -56,6 +59,9 @@ Windows 双击 `start.cmd`，macOS/Linux 用 `bash start.sh`（macOS 也可双�
 
 ## 在 MMA 里配置
 
+> **必须使用 Meteor Master AI 6.0 或更高版本。** 控制台按 MMA 6.0+ 的自定义平台上报链路设计；
+> 5.x 及更早版本不保证兼容，也无法获得控制台所需的 Token / 媒体上报能力。
+
 在 MMA「流星上报 → 自定义平台」新增通道：
 
 | 字段 | 值 |
@@ -66,6 +72,16 @@ Windows 双击 `start.cmd`，macOS/Linux 用 `bash start.sh`（macOS 也可双�
 | 经度 / 纬度 | 可留空（MMA 回退到工程标定） |
 
 点「测试连接」：先 `GET /v1/health`（不需要 Token），再 `POST /v1/ping`（校验 Token）。
+
+### MMA 版本兼容
+
+| MMA 版本 | 控制台支持 |
+| --- | --- |
+| **6.0+** | ✅ 支持；使用 MMA 6.0+ 的自定义平台 / Token / 媒体上报链路 |
+| 5.x 及更早 | ❌ 不支持；请先升级到 6.0+ |
+
+控制台不会代替 MMA 做版本升级；`/v1/health` 可用只代表服务在线，不代表旧版 MMA 的完整上报链路可用。
+升级 MMA 后，在「流星上报 → 自定义平台」重新测试连接即可。
 
 ## 端点
 
